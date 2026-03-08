@@ -1,0 +1,148 @@
+{
+  "projectType": "saas",
+  "projectName": "Tambo360",
+  "projectDescription": "Dairy farm production management system for tracking batches, waste, costs, and production analytics",
+  "theme": "palm",
+  "primaryColor": "#51aec4",
+  "lightColor": "#3f7c8c",
+  "darkColor": "#262c35",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "architecture"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/authentication",
+              "features/establishments",
+              "features/production-batches",
+              "features/waste-management",
+              "features/cost-tracking",
+              "features/dashboard-analytics",
+              "features/alerts"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/installation",
+              "guides/docker-setup",
+              "guides/database-setup",
+              "guides/environment-variables",
+              "guides/deployment"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api/overview",
+              "api/authentication"
+            ]
+          },
+          {
+            "group": "Endpoints",
+            "pages": [
+              "api/auth",
+              "api/establishments",
+              "api/batches",
+              "api/products",
+              "api/waste",
+              "api/costs",
+              "api/dashboard",
+              "api/alerts"
+            ]
+          },
+          {
+            "group": "Data Models",
+            "pages": [
+              "api/models/user",
+              "api/models/establishment",
+              "api/models/batch",
+              "api/models/product",
+              "api/models/waste",
+              "api/models/cost"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Frontend",
+        "groups": [
+          {
+            "group": "Getting Started",
+            "pages": [
+              "frontend/overview",
+              "frontend/setup"
+            ]
+          },
+          {
+            "group": "Components",
+            "pages": [
+              "frontend/components/layout",
+              "frontend/components/forms",
+              "frontend/components/dashboard"
+            ]
+          },
+          {
+            "group": "State Management",
+            "pages": [
+              "frontend/auth-context",
+              "frontend/react-query",
+              "frontend/routing"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "User authentication with JWT and email verification",
+    "Multi-establishment management for dairy farms",
+    "Production batch tracking with lot numbers",
+    "Waste management (natural, technical, administrative, damage)",
+    "Direct cost tracking by category and batch",
+    "Real-time dashboard with monthly analytics",
+    "Alert system for production monitoring",
+    "Historical production comparisons",
+    "PostgreSQL database with Prisma ORM",
+    "Swagger API documentation",
+    "Docker containerization support",
+    "React 19 frontend with TypeScript and Tailwind CSS"
+  ],
+  "publicApiSurface": [
+    "POST /api/auth/register - Register new user",
+    "POST /api/auth/login - User login",
+    "POST /api/auth/verify - Verify email",
+    "POST /api/auth/reset-password - Password recovery",
+    "GET /api/establecimiento - List establishments",
+    "POST /api/establecimiento - Create establishment",
+    "GET /api/lote - List production batches",
+    "POST /api/lote - Create production batch",
+    "PUT /api/lote/:id - Update batch",
+    "DELETE /api/lote/:id - Delete batch",
+    "GET /api/productos - List products",
+    "POST /api/productos - Create product",
+    "GET /api/mermas - List waste entries",
+    "POST /api/mermas - Create waste entry",
+    "GET /api/costos - List costs",
+    "POST /api/costos - Create cost entry",
+    "GET /api/dashboard/mes - Monthly dashboard summary",
+    "GET /api/dashboard/grafico - Production charts",
+    "GET /api/alertas - List alerts",
+    "GET /api/health - Health check"
+  ]
+}
