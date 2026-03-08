@@ -158,37 +158,49 @@ Get up and running with Tambo360 by creating your account, setting up your first
     Track a production batch for cheese or milk.
 
     ```typescript apps/backend/src/services/batchService.ts:8-55
-    async crearLote(
-      idUsuario: string,
-      data: z.infer<typeof crearLoteSchema>
-    ): Promise<LoteConRelaciones> {
+    static async crearLote(idUsuario: string, data: CrearLoteDTO) {
       const establecimiento = await prisma.establecimiento.findFirst({
-        where: { idUsuario }
+        where: { idUsuario },
       });
 
       if (!establecimiento) {
-        throw new AppError("No tienes un establecimiento asociado", 404);
+        throw new AppError("El usuario no tiene un establecimiento registrado", 400);
       }
 
-      const fechaParsed = dayjs(data.fecha, "DD/MM/YYYY", true);
-      if (!fechaParsed.isValid()) {
-        throw new AppError("Formato de fecha inválido. Use DD/MM/YYYY", 400);
+      const producto = await prisma.producto.findUnique({
+        where: { idProducto: data.idProducto },
+      });
+
+      if (!producto) {
+        throw new AppError("El producto seleccionado no existe", 400);
       }
+
+      const ultimoLote = await prisma.loteProduccion.findFirst({
+        where: { idEstablecimiento: establecimiento.idEstablecimiento },
+        orderBy: { numeroLote: 'desc' }
+      });
+
+      const nuevoNumeroLote = ultimoLote ? ultimoLote.numeroLote + 1 : 1;
+
+      const unidad: "kg" | "litros" = producto.categoria === "quesos" ? "kg" : "litros";
 
       const lote = await prisma.loteProduccion.create({
         data: {
-          fechaProduccion: fechaParsed.toDate(),
           idProducto: data.idProducto,
-          cantidad: data.cantidad,
-          unidad: data.unidad,
           idEstablecimiento: establecimiento.idEstablecimiento,
-          estado: false
+          cantidad: data.cantidad,
+          unidad,
+          fechaProduccion: data.fechaProduccion ?? undefined,
+          estado: data.estado ?? false,
+          numeroLote: nuevoNumeroLote,
         },
         include: {
-          producto: true,
-          establecimiento: true,
-          mermas: true,
-          costosDirectos: true
+          producto: {
+            select: {
+              nombre: true,
+              categoria: true
+            }
+          }
         }
       });
 
@@ -199,14 +211,13 @@ Get up and running with Tambo360 by creating your account, setting up your first
     **Example Request:**
 
     ```bash
-    POST /api/lote
+    POST /api/lote/registrar
     Content-Type: application/json
 
     {
-      "fecha": "08/03/2024",
+      "fechaProduccion": "08/03/2024",
       "idProducto": "prod-queso-001",
-      "cantidad": 150.5,
-      "unidad": "kg"
+      "cantidad": 150.5
     }
     ```
 
