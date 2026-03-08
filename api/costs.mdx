@@ -1,0 +1,490 @@
+---
+title: 'Costs Endpoints'
+description: 'Complete API reference for managing direct production costs'
+---
+
+## Overview
+
+The Costs API manages direct production costs associated with batches. It tracks various cost concepts related to dairy production and provides detailed cost breakdowns per batch.
+
+## Base URL
+
+```
+/costos
+```
+
+**Authentication Required:** Yes (all endpoints require cookie-based JWT authentication)
+
+---
+
+## Create Cost
+
+<CodeGroup>
+```bash POST /costos/registrar
+curl -X POST https://api.tambo360.com/costos/registrar \
+  -H "Content-Type: application/json" \
+  -H "Cookie: token=<jwt_token>" \
+  -d '{
+    "loteId": "b2c3d4e5-6789-01ab-cdef-234567890abc",
+    "concepto": "leche_cruda",
+    "monto": 1200.50,
+    "observaciones": "Costo estimado para producción del lote"
+  }'
+```
+</CodeGroup>
+
+Registers a new direct cost for a production batch.
+
+### Request Body
+
+<ParamField body="loteId" type="string" required>
+  UUID of the batch this cost is associated with. The batch must exist and belong to the authenticated user.
+</ParamField>
+
+<ParamField body="concepto" type="string" required>
+  Cost concept/category. Must be one of:
+  - **insumos_basicos**: Basic supplies (salt, packaging, etc.)
+  - **leche_cruda**: Raw milk
+  - **cuajo_y_fermentos**: Rennet and ferments
+  - **refrigeracion**: Refrigeration and cold storage
+</ParamField>
+
+<ParamField body="monto" type="number" required>
+  Cost amount. Must be positive and cannot exceed 999,999,999. Value is automatically rounded to 2 decimal places.
+</ParamField>
+
+<ParamField body="observaciones" type="string" optional>
+  Additional notes about the cost. Maximum 500 characters. Cannot contain only whitespace.
+</ParamField>
+
+### Response
+
+<ResponseField name="statusCode" type="integer">
+  HTTP status code (201 for success)
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  "Costo registrado correctamente"
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  Created cost object:
+  <ResponseField name="idCostoDirecto" type="string">
+    UUID of the cost record
+  </ResponseField>
+  <ResponseField name="idLote" type="string">
+    UUID of the associated batch
+  </ResponseField>
+  <ResponseField name="concepto" type="string">
+    Cost concept
+  </ResponseField>
+  <ResponseField name="monto" type="number">
+    Cost amount (rounded to 2 decimals)
+  </ResponseField>
+  <ResponseField name="observaciones" type="string">
+    Observations (nullable)
+  </ResponseField>
+  <ResponseField name="fechaCreacion" type="string">
+    Creation timestamp (ISO 8601)
+  </ResponseField>
+</ResponseField>
+
+<ResponseField name="timestamp" type="string">
+  Server timestamp
+</ResponseField>
+
+<ResponseExample>
+```json 201 Success
+{
+  "statusCode": 201,
+  "message": "Costo registrado correctamente",
+  "data": {
+    "idCostoDirecto": "f5g6h7i8-9abc-45de-f012-67890abcdef1",
+    "idLote": "b2c3d4e5-6789-01ab-cdef-234567890abc",
+    "concepto": "leche_cruda",
+    "monto": 1200.50,
+    "observaciones": "Costo estimado para producción del lote",
+    "fechaCreacion": "2026-03-08T16:20:00.000Z"
+  },
+  "timestamp": "2026-03-08T16:20:00.000Z",
+  "success": true
+}
+```
+
+```json 400 Validation Error
+{
+  "statusCode": 400,
+  "message": "El monto debe ser mayor a cero, El concepto debe ser uno de: insumos_basicos, leche_cruda, cuajo_y_fermentos, refrigeracion",
+  "success": false
+}
+```
+
+```json 400 Batch Completed
+{
+  "statusCode": 400,
+  "message": "No se pueden agregar costos a un lote terminado",
+  "success": false
+}
+```
+
+```json 401 Unauthorized
+{
+  "statusCode": 401,
+  "message": "Usuario no autenticado",
+  "success": false
+}
+```
+
+```json 404 Batch Not Found
+{
+  "statusCode": 404,
+  "message": "Lote no encontrado",
+  "success": false
+}
+```
+</ResponseExample>
+
+---
+
+## Get Cost by ID
+
+<CodeGroup>
+```bash GET /costos/detalle/{id}
+curl -X GET https://api.tambo360.com/costos/detalle/f5g6h7i8-9abc-45de-f012-67890abcdef1 \
+  -H "Cookie: token=<jwt_token>"
+```
+</CodeGroup>
+
+Retrieves a specific cost record by its ID.
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  UUID of the cost record
+</ParamField>
+
+### Response
+
+<ResponseExample>
+```json 200 Success
+{
+  "statusCode": 200,
+  "message": "Costo obtenido correctamente",
+  "data": {
+    "idCostoDirecto": "f5g6h7i8-9abc-45de-f012-67890abcdef1",
+    "idLote": "b2c3d4e5-6789-01ab-cdef-234567890abc",
+    "concepto": "leche_cruda",
+    "monto": 1200.50,
+    "observaciones": "Costo estimado para producción del lote",
+    "fechaCreacion": "2026-03-08T16:20:00.000Z"
+  },
+  "timestamp": "2026-03-08T16:25:00.000Z",
+  "success": true
+}
+```
+
+```json 400 Invalid ID
+{
+  "statusCode": 400,
+  "message": "ID inválido",
+  "success": false
+}
+```
+
+```json 403 Forbidden
+{
+  "statusCode": 403,
+  "message": "No tiene permisos para acceder a este costo",
+  "success": false
+}
+```
+
+```json 404 Not Found
+{
+  "statusCode": 404,
+  "message": "Costo no encontrado",
+  "success": false
+}
+```
+</ResponseExample>
+
+---
+
+## List Costs by Batch
+
+<CodeGroup>
+```bash GET /costos/costos-lote/{loteId}
+curl -X GET https://api.tambo360.com/costos/costos-lote/b2c3d4e5-6789-01ab-cdef-234567890abc \
+  -H "Cookie: token=<jwt_token>"
+```
+</CodeGroup>
+
+Retrieves all costs associated with a specific batch.
+
+### Path Parameters
+
+<ParamField path="loteId" type="string" required>
+  UUID of the batch
+</ParamField>
+
+### Response
+
+<ResponseField name="statusCode" type="integer">
+  HTTP status code (200 for success)
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  "Costos obtenidos correctamente"
+</ResponseField>
+
+<ResponseField name="data" type="array">
+  Array of cost objects for the batch:
+  <ResponseField name="idCostoDirecto" type="string">
+    Cost UUID
+  </ResponseField>
+  <ResponseField name="concepto" type="string">
+    Cost concept
+  </ResponseField>
+  <ResponseField name="monto" type="number">
+    Cost amount
+  </ResponseField>
+  <ResponseField name="observaciones" type="string">
+    Observations (nullable)
+  </ResponseField>
+  <ResponseField name="fechaCreacion" type="string">
+    Creation timestamp
+  </ResponseField>
+</ResponseField>
+
+<ResponseExample>
+```json 200 Success
+{
+  "statusCode": 200,
+  "message": "Costos obtenidos correctamente",
+  "data": [
+    {
+      "idCostoDirecto": "f5g6h7i8-9abc-45de-f012-67890abcdef1",
+      "concepto": "leche_cruda",
+      "monto": 1200.50,
+      "observaciones": "Costo estimado para producción del lote",
+      "fechaCreacion": "2026-03-08T16:20:00.000Z"
+    },
+    {
+      "idCostoDirecto": "g6h7i8j9-0bcd-56ef-0123-78901bcdef23",
+      "concepto": "cuajo_y_fermentos",
+      "monto": 350.75,
+      "observaciones": null,
+      "fechaCreacion": "2026-03-08T16:25:00.000Z"
+    }
+  ],
+  "timestamp": "2026-03-08T16:30:00.000Z",
+  "success": true
+}
+```
+
+```json 400 Invalid Batch ID
+{
+  "statusCode": 400,
+  "message": "loteId inválido",
+  "success": false
+}
+```
+
+```json 403 Forbidden
+{
+  "statusCode": 403,
+  "message": "No tiene permisos para acceder a este lote",
+  "success": false
+}
+```
+
+```json 404 Batch Not Found
+{
+  "statusCode": 404,
+  "message": "Lote no encontrado",
+  "success": false
+}
+```
+</ResponseExample>
+
+---
+
+## Update Cost
+
+<CodeGroup>
+```bash PUT /costos/actualizar/{id}
+curl -X PUT https://api.tambo360.com/costos/actualizar/f5g6h7i8-9abc-45de-f012-67890abcdef1 \
+  -H "Content-Type: application/json" \
+  -H "Cookie: token=<jwt_token>" \
+  -d '{
+    "monto": 1350.00,
+    "observaciones": "Monto ajustado según factura"
+  }'
+```
+</CodeGroup>
+
+Updates an existing cost record. Only costs associated with incomplete batches can be updated.
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  UUID of the cost to update
+</ParamField>
+
+### Request Body
+
+All fields are optional. Only include fields you want to update.
+
+<ParamField body="concepto" type="string" optional>
+  New cost concept (must be a valid concept)
+</ParamField>
+
+<ParamField body="monto" type="number" optional>
+  New cost amount (positive, max 999,999,999)
+</ParamField>
+
+<ParamField body="observaciones" type="string" optional>
+  Updated observations (max 500 characters)
+</ParamField>
+
+### Response
+
+<ResponseExample>
+```json 200 Success
+{
+  "statusCode": 200,
+  "message": "Costo actualizado correctamente",
+  "data": {
+    "idCostoDirecto": "f5g6h7i8-9abc-45de-f012-67890abcdef1",
+    "idLote": "b2c3d4e5-6789-01ab-cdef-234567890abc",
+    "concepto": "leche_cruda",
+    "monto": 1350.00,
+    "observaciones": "Monto ajustado según factura",
+    "fechaCreacion": "2026-03-08T16:20:00.000Z"
+  },
+  "success": true
+}
+```
+
+```json 400 Batch Completed
+{
+  "statusCode": 400,
+  "message": "No se pueden actualizar costos de un lote terminado",
+  "success": false
+}
+```
+
+```json 404 Not Found
+{
+  "statusCode": 404,
+  "message": "Costo no encontrado",
+  "success": false
+}
+```
+</ResponseExample>
+
+---
+
+## Delete Cost
+
+<CodeGroup>
+```bash DELETE /costos/eliminar/{id}
+curl -X DELETE https://api.tambo360.com/costos/eliminar/f5g6h7i8-9abc-45de-f012-67890abcdef1 \
+  -H "Cookie: token=<jwt_token>"
+```
+</CodeGroup>
+
+Deletes a cost record. Only costs associated with incomplete batches can be deleted.
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  UUID of the cost to delete
+</ParamField>
+
+### Response
+
+<ResponseExample>
+```json 200 Success
+{
+  "statusCode": 200,
+  "message": "Costo eliminado correctamente",
+  "data": null,
+  "success": true
+}
+```
+
+```json 400 Batch Completed
+{
+  "statusCode": 400,
+  "message": "No se pueden eliminar costos de un lote terminado",
+  "success": false
+}
+```
+
+```json 403 Forbidden
+{
+  "statusCode": 403,
+  "message": "No tiene permisos para eliminar este costo",
+  "success": false
+}
+```
+
+```json 404 Not Found
+{
+  "statusCode": 404,
+  "message": "Costo no encontrado",
+  "success": false
+}
+```
+</ResponseExample>
+
+---
+
+## Cost Concepts Reference
+
+### insumos_basicos
+Basic production supplies including:
+- Salt and seasonings
+- Packaging materials
+- Cleaning supplies
+- General production consumables
+
+### leche_cruda
+Raw milk costs - the primary input for dairy production.
+
+### cuajo_y_fermentos
+Rennet and fermentation cultures:
+- Rennet (cuajo) for cheese making
+- Bacterial cultures
+- Fermentation starters
+
+### refrigeracion
+Refrigeration and cold storage costs:
+- Energy costs for cooling
+- Cold storage facility expenses
+- Temperature control systems
+
+---
+
+## Error Responses
+
+### 400 Bad Request
+- Invalid input data or validation errors
+- Invalid cost concept
+- Amount out of range
+- Batch is completed (cannot modify costs)
+
+### 401 Unauthorized
+- Missing or invalid authentication token
+
+### 403 Forbidden
+- User does not own the batch/cost
+- Insufficient permissions
+
+### 404 Not Found
+- Cost does not exist
+- Associated batch does not exist
+
+### 500 Internal Server Error
+- Unexpected server error

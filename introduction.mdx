@@ -1,0 +1,245 @@
+---
+title: "Introduction to Tambo360"
+description: "Complete dairy farm production management SaaS for tracking production batches, waste, costs, and real-time analytics"
+---
+
+<img
+  className="block dark:hidden"
+  src="/images/hero-light.svg"
+  alt="Tambo360 Hero Light"
+/>
+<img
+  className="hidden dark:block"
+  src="/images/hero-dark.svg"
+  alt="Tambo360 Hero Dark"
+/>
+
+## What is Tambo360?
+
+Tambo360 is a comprehensive dairy farm production management platform designed specifically for cheese and milk producers. Built as a modern SaaS application, it provides real-time tracking of production batches, waste management, cost analysis, and actionable insights through powerful dashboards.
+
+Whether you're managing a single dairy farm or multiple establishments, Tambo360 helps you maintain complete control over your production lifecycle—from raw milk intake through final product delivery.
+
+<Note>
+  Tambo360 is production-ready and deployed with enterprise-grade security, including JWT authentication, email verification, and PostgreSQL database with Prisma ORM.
+</Note>
+
+## Key Features
+
+Tambo360 offers a complete suite of features designed for modern dairy farm operations:
+
+<CardGroup cols={2}>
+  <Card title="Production Batch Management" icon="boxes-stacked">
+    Create and track production lots with automated batch numbering, product categorization (cheese/milk), and quantity tracking in kg or liters.
+  </Card>
+  
+  <Card title="Waste Management" icon="triangle-exclamation">
+    Monitor and categorize production waste by type: Natural, Technical, Administrative, or Damage. Track waste percentages and trends over time.
+  </Card>
+  
+  <Card title="Direct Cost Tracking" icon="dollar-sign">
+    Register and analyze direct production costs across multiple categories: raw materials, raw milk, enzymes/ferments, and refrigeration.
+  </Card>
+  
+  <Card title="Multi-Establishment Support" icon="building">
+    Manage multiple dairy farm locations from a single account. Each establishment maintains separate production records and analytics.
+  </Card>
+  
+  <Card title="Real-Time Dashboard" icon="chart-line">
+    Monitor monthly production metrics, compare historical data, track daily production logs, and receive automated alerts for important events.
+  </Card>
+  
+  <Card title="Secure Authentication" icon="shield-halved">
+    Enterprise-grade security with JWT tokens, email verification, password reset functionality, and HTTP-only cookies for session management.
+  </Card>
+</CardGroup>
+
+## Who is Tambo360 For?
+
+Tambo360 is designed for:
+
+<Steps>
+  <Step title="Dairy Farm Owners">
+    Get complete visibility into production operations, costs, and waste across all your establishments.
+  </Step>
+  
+  <Step title="Production Managers">
+    Track daily production batches, register waste and costs, and maintain detailed records for quality control.
+  </Step>
+  
+  <Step title="Farm Administrators">
+    Analyze production trends, compare month-over-month performance, and identify areas for optimization.
+  </Step>
+  
+  <Step title="Multi-Site Operations">
+    Centralize data from multiple dairy farm locations while maintaining separate analytics for each establishment.
+  </Step>
+</Steps>
+
+## Core Product Categories
+
+Tambo360 supports two main production categories:
+
+### Cheese Production (Quesos)
+
+- Measured in kilograms (kg)
+- Track batch quantities, waste during production, and direct costs
+- Monitor aging, storage, and quality metrics
+- Analyze production efficiency and cost per kg
+
+### Milk Sales (Leches)
+
+- Measured in liters (L)
+- Track raw milk processing and sales volumes
+- Monitor refrigeration costs and quality standards
+- Analyze revenue and production trends
+
+## Production Workflow
+
+Tambo360 follows the natural dairy farm production lifecycle:
+
+```mermaid
+graph LR
+    A[Create Batch] --> B[Register Production]
+    B --> C[Add Waste Records]
+    C --> D[Track Direct Costs]
+    D --> E[Complete Batch]
+    E --> F[View Analytics]
+```
+
+<Steps>
+  <Step title="Create Production Batch">
+    Register a new production lot with product type, quantity, and production date. The system automatically assigns a sequential batch number.
+  </Step>
+  
+  <Step title="Record Waste (Mermas)">
+    As production progresses, register any waste by type (Natural, Technical, Administrative, Damage) with quantities and observations.
+  </Step>
+  
+  <Step title="Track Direct Costs">
+    Add direct production costs across categories: raw materials, milk, enzymes/ferments, and refrigeration with multi-currency support (USD, EUR, ARS).
+  </Step>
+  
+  <Step title="Complete Batch">
+    Mark the batch as complete to lock it for editing and include it in analytics calculations.
+  </Step>
+  
+  <Step title="Analyze Performance">
+    View batch details, monthly summaries, historical comparisons, and automated alerts on your dashboard.
+  </Step>
+</Steps>
+
+## Technology Stack
+
+Tambo360 is built with modern, production-ready technologies:
+
+<Tabs>
+  <Tab title="Backend">
+    - **Runtime**: Node.js with TypeScript
+    - **Framework**: Express.js
+    - **Database**: PostgreSQL 15
+    - **ORM**: Prisma Client
+    - **Authentication**: JWT with bcrypt password hashing
+    - **Validation**: Zod schemas
+    - **Email**: Nodemailer with SendGrid/Mailtrap support
+    - **API Documentation**: Swagger UI
+  </Tab>
+  
+  <Tab title="Frontend">
+    - **Framework**: React 19 with TypeScript
+    - **Build Tool**: Vite
+    - **Styling**: Tailwind CSS 4
+    - **Routing**: React Router DOM v7
+    - **State Management**: Zustand + React Context
+    - **Data Fetching**: TanStack Query (React Query)
+    - **Forms**: React Hook Form with Zod validation
+    - **UI Components**: Radix UI primitives
+  </Tab>
+  
+  <Tab title="DevOps">
+    - **Containerization**: Docker with multi-stage builds
+    - **Orchestration**: Docker Compose
+    - **Database Migrations**: Prisma Migrate
+    - **Environment**: Development and production configurations
+    - **Health Checks**: Automated service health monitoring
+  </Tab>
+</Tabs>
+
+## Key Metrics & Analytics
+
+Tambo360's dashboard provides actionable insights:
+
+### Monthly Summary Cards
+
+- **Cheese Production**: Total kg produced with month-over-month percentage change
+- **Milk Sales**: Total liters sold with trend indicators
+- **Total Waste**: Percentage of waste relative to production with comparisons
+- **Total Costs**: Aggregated direct costs across all batches
+
+### Historical Comparisons
+
+Compare current month performance against previous periods to identify trends and seasonality.
+
+### Daily Production Log
+
+View all production batches created today with real-time updates as new batches are registered.
+
+### Automated Alerts
+
+Receive notifications for important events, production anomalies, and system updates.
+
+## Data Security & Privacy
+
+Tambo360 implements enterprise-grade security measures:
+
+<Warning>
+  All user passwords are hashed using bcrypt before storage. JWT tokens are stored in HTTP-only cookies to prevent XSS attacks. Email verification is required before account activation.
+</Warning>
+
+- **Password Security**: Bcrypt hashing with salt rounds
+- **Token Management**: JWT with 24-hour expiration
+- **Session Handling**: HTTP-only cookies with secure/SameSite flags
+- **Email Verification**: Required for account activation (24-hour token validity)
+- **Password Reset**: Secure token-based flow (15-minute expiration)
+- **Database**: PostgreSQL with Prisma for SQL injection prevention
+- **Input Validation**: Zod schemas on both frontend and backend
+
+## Multi-Currency Support
+
+Track costs in your preferred currency:
+
+- **USD**: United States Dollar
+- **EUR**: Euro
+- **ARS**: Argentine Peso
+
+Costs are tracked per batch with automatic currency display in the interface.
+
+## Getting Started
+
+Ready to start managing your dairy farm production with Tambo360?
+
+<CardGroup cols={2}>
+  <Card title="Quickstart Guide" icon="rocket" href="/quickstart">
+    Set up Tambo360 and create your first production batch in minutes.
+  </Card>
+  
+  <Card title="Architecture Overview" icon="sitemap" href="/architecture">
+    Understand how Tambo360's components work together.
+  </Card>
+  
+  <Card title="API Reference" icon="code" href="/api/overview">
+    Explore the complete REST API documentation.
+  </Card>
+  
+  <Card title="Installation Guide" icon="download" href="/guides/installation">
+    Install Tambo360 locally or deploy to production.
+  </Card>
+</CardGroup>
+
+## Support & Community
+
+<Info>
+  Need help? Check out our comprehensive guides, API documentation, or reach out to the development team.
+</Info>
+
+Tambo360 is actively maintained and continuously improved based on real dairy farm production needs. The platform is designed to scale from small family operations to large multi-establishment enterprises.

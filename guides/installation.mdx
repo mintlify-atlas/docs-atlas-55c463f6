@@ -1,0 +1,289 @@
+---
+title: Installation
+description: Complete guide to install Tambo360 and its dependencies
+icon: download
+---
+
+## Prerequisites
+
+Before installing Tambo360, ensure you have the following installed on your system:
+
+<CardGroup cols={2}>
+  <Card title="Node.js" icon="node-js">
+    Version 18.x or higher required
+  </Card>
+  <Card title="PostgreSQL" icon="database">
+    Version 15 or higher recommended
+  </Card>
+  <Card title="Package Manager" icon="box">
+    npm or pnpm supported
+  </Card>
+  <Card title="Git" icon="git-alt">
+    For cloning the repository
+  </Card>
+</CardGroup>
+
+<Note>
+  Tambo360 is a monorepo containing both backend (Node.js/Express) and frontend (React/Vite) applications.
+</Note>
+
+## System Requirements
+
+- **Operating System**: Linux, macOS, or Windows with WSL2
+- **Memory**: Minimum 4GB RAM (8GB recommended)
+- **Storage**: At least 2GB free disk space
+- **Ports**: 3000 (backend), 5173 (frontend), 5432 (PostgreSQL)
+
+## Clone the Repository
+
+First, clone the Tambo360 repository:
+
+```bash
+git clone https://github.com/your-org/tambo360.git
+cd tambo360
+```
+
+## Backend Installation
+
+The backend is built with Node.js, Express, Prisma, and TypeScript.
+
+<Steps>
+  <Step title="Navigate to backend directory">
+    ```bash
+    cd apps/backend
+    ```
+  </Step>
+
+  <Step title="Install dependencies">
+    <CodeGroup>
+    ```bash npm
+    npm install
+    ```
+
+    ```bash pnpm
+    pnpm install
+    ```
+    </CodeGroup>
+
+    This will install all required packages including:
+    - Express 4.22.1 (Web framework)
+    - Prisma 5.22.0 (Database ORM)
+    - bcrypt 6.0.0 (Password hashing)
+    - jsonwebtoken 9.0.3 (JWT authentication)
+    - nodemailer 7.0.13 (Email service)
+    - Zod 4.3.6 (Schema validation)
+  </Step>
+
+  <Step title="Generate Prisma client">
+    ```bash
+    npx prisma generate
+    ```
+
+    This generates the Prisma Client based on your database schema.
+  </Step>
+
+  <Step title="Build TypeScript">
+    <CodeGroup>
+    ```bash npm
+    npm run build
+    ```
+
+    ```bash pnpm
+    pnpm run build
+    ```
+    </CodeGroup>
+
+    <Note>
+      This step is optional for development but required for production deployment.
+    </Note>
+  </Step>
+</Steps>
+
+### Backend Dependencies
+
+#### Production Dependencies
+
+| Package | Version | Purpose |
+|---------|---------|----------|
+| `express` | ^4.22.1 | Web application framework |
+| `@prisma/client` | ^5.22.0 | Database client |
+| `bcrypt` | ^6.0.0 | Password hashing |
+| `jsonwebtoken` | ^9.0.3 | JWT token generation |
+| `cors` | ^2.8.5 | CORS middleware |
+| `nodemailer` | ^7.0.13 | Email sending |
+| `zod` | ^4.3.6 | Schema validation |
+| `dayjs` | ^1.11.19 | Date manipulation |
+
+#### Development Dependencies
+
+| Package | Version | Purpose |
+|---------|---------|----------|
+| `typescript` | ^5.9.3 | TypeScript compiler |
+| `ts-node-dev` | ^2.0.0 | Development server |
+| `prisma` | ^5.22.0 | Prisma CLI |
+| `dotenv` | ^17.3.1 | Environment variables |
+
+## Frontend Installation
+
+The frontend is built with React 19, TypeScript, Vite, and Tailwind CSS.
+
+<Steps>
+  <Step title="Navigate to frontend directory">
+    ```bash
+    cd apps/frontend
+    ```
+  </Step>
+
+  <Step title="Install dependencies">
+    <CodeGroup>
+    ```bash npm
+    npm install
+    ```
+
+    ```bash pnpm
+    pnpm install
+    ```
+    </CodeGroup>
+
+    This will install all required packages including:
+    - React 19.2.4 (UI library)
+    - React Router Dom 7.13.0 (Routing)
+    - TanStack React Query 5.90.21 (Data fetching)
+    - Tailwind CSS 4.1.18 (Styling)
+    - Axios 1.13.5 (HTTP client)
+    - Zustand 5.0.11 (State management)
+  </Step>
+
+  <Step title="Build for production (optional)">
+    <CodeGroup>
+    ```bash npm
+    npm run build
+    ```
+
+    ```bash pnpm
+    pnpm run build
+    ```
+    </CodeGroup>
+
+    <Note>
+      The build output will be in the `dist/` directory.
+    </Note>
+  </Step>
+</Steps>
+
+### Frontend Dependencies
+
+#### Production Dependencies
+
+| Package | Version | Purpose |
+|---------|---------|----------|
+| `react` | ^19.2.4 | UI library |
+| `react-dom` | ^19.2.4 | React DOM renderer |
+| `react-router-dom` | ^7.13.0 | Client-side routing |
+| `@tanstack/react-query` | ^5.90.21 | Data fetching & caching |
+| `axios` | ^1.13.5 | HTTP client |
+| `tailwindcss` | ^4.1.18 | Utility-first CSS |
+| `zustand` | ^5.0.11 | State management |
+| `react-hook-form` | ^7.71.1 | Form handling |
+| `zod` | ^4.3.6 | Schema validation |
+| `lucide-react` | ^0.574.0 | Icon library |
+
+## Verify Installation
+
+After installation, verify that everything is set up correctly:
+
+<Steps>
+  <Step title="Check Node.js version">
+    ```bash
+    node --version
+    # Should output v18.x.x or higher
+    ```
+  </Step>
+
+  <Step title="Check npm/pnpm version">
+    <CodeGroup>
+    ```bash npm
+    npm --version
+    ```
+
+    ```bash pnpm
+    pnpm --version
+    ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="Verify backend installation">
+    ```bash
+    cd apps/backend
+    npm list --depth=0
+    ```
+  </Step>
+
+  <Step title="Verify frontend installation">
+    ```bash
+    cd apps/frontend
+    npm list --depth=0
+    ```
+  </Step>
+</Steps>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="npm install fails with permission errors">
+    Try using `sudo` or fix npm permissions:
+    
+    ```bash
+    sudo chown -R $USER /usr/local/lib/node_modules
+    ```
+    
+    Alternatively, use a Node version manager like `nvm` or `fnm`.
+  </Accordion>
+
+  <Accordion title="Prisma generate fails">
+    Ensure PostgreSQL is installed and the DATABASE_URL environment variable is set:
+    
+    ```bash
+    export DATABASE_URL="postgresql://postgres:password@localhost:5432/tambo"
+    npx prisma generate
+    ```
+  </Accordion>
+
+  <Accordion title="Module not found errors">
+    Delete `node_modules` and reinstall:
+    
+    ```bash
+    rm -rf node_modules package-lock.json
+    npm install
+    ```
+  </Accordion>
+
+  <Accordion title="pnpm command not found">
+    Install pnpm globally:
+    
+    ```bash
+    npm install -g pnpm
+    ```
+  </Accordion>
+</AccordionGroup>
+
+<Warning>
+  Make sure to complete the [Database Setup](/guides/database-setup) and configure [Environment Variables](/guides/environment-variables) before running the application.
+</Warning>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Docker Setup" icon="docker" href="/guides/docker-setup">
+    Run Tambo360 with Docker containers
+  </Card>
+  <Card title="Database Setup" icon="database" href="/guides/database-setup">
+    Configure PostgreSQL and run migrations
+  </Card>
+  <Card title="Environment Variables" icon="key" href="/guides/environment-variables">
+    Set up required configuration
+  </Card>
+  <Card title="Deployment" icon="rocket" href="/guides/deployment">
+    Deploy to production
+  </Card>
+</CardGroup>

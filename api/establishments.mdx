@@ -1,0 +1,217 @@
+---
+title: 'Establishments Endpoints'
+description: 'API reference for managing dairy farm establishments'
+---
+
+## Overview
+
+The Establishments API allows authenticated users to register and manage their dairy farm establishments. Each user can have one establishment associated with their account.
+
+## Base URL
+
+```
+/establecimiento
+```
+
+**Authentication Required:** All endpoints require authentication via cookie-based JWT token.
+
+---
+
+## Create Establishment
+
+<CodeGroup>
+```bash POST /establecimiento/registrar
+curl -X POST https://api.tambo360.com/establecimiento/registrar \
+  -H "Content-Type: application/json" \
+  -H "Cookie: token=<jwt_token>" \
+  -d '{
+    "nombre": "Establecimiento Norte",
+    "localidad": "Rafaela",
+    "provincia": "Santa Fe"
+  }'
+```
+</CodeGroup>
+
+Registers a new dairy farm establishment for the authenticated user.
+
+### Request Body
+
+<ParamField body="nombre" type="string" required>
+  Name of the establishment. Must contain at least 2 characters and at least one letter or number.
+</ParamField>
+
+<ParamField body="localidad" type="string" required>
+  City or locality where the establishment is located. Minimum 2 characters.
+</ParamField>
+
+<ParamField body="provincia" type="string" required>
+  Province or state where the establishment is located. Minimum 2 characters.
+</ParamField>
+
+### Response
+
+<ResponseField name="statusCode" type="integer">
+  HTTP status code (201 for success)
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  "Establecimiento creado correctamente"
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  Created establishment object:
+  <ResponseField name="idEstablecimiento" type="string">
+    UUID of the establishment
+  </ResponseField>
+  <ResponseField name="nombre" type="string">
+    Establishment name
+  </ResponseField>
+  <ResponseField name="localidad" type="string">
+    Locality/city
+  </ResponseField>
+  <ResponseField name="provincia" type="string">
+    Province/state
+  </ResponseField>
+  <ResponseField name="idUsuario" type="string">
+    UUID of the owner user
+  </ResponseField>
+</ResponseField>
+
+<ResponseField name="success" type="boolean">
+  Indicates success (true)
+</ResponseField>
+
+<ResponseExample>
+```json 201 Success
+{
+  "statusCode": 201,
+  "message": "Establecimiento creado correctamente",
+  "data": {
+    "idEstablecimiento": "c2b8e8a2-4f92-4f3f-b0c5-1a2b3c4d5e6f",
+    "nombre": "Establecimiento Norte",
+    "localidad": "Rafaela",
+    "provincia": "Santa Fe",
+    "idUsuario": "a1b2c3d4-5678-90ab-cdef-1234567890ab"
+  },
+  "success": true
+}
+```
+
+```json 400 Validation Error
+{
+  "statusCode": 400,
+  "message": "Todos los campos son obligatorios y deben ser válidos",
+  "data": null,
+  "success": false
+}
+```
+
+```json 400 Already Exists
+{
+  "statusCode": 400,
+  "message": "El usuario ya tiene un establecimiento registrado",
+  "data": null,
+  "success": false
+}
+```
+
+```json 401 Unauthorized
+{
+  "statusCode": 401,
+  "message": "Usuario no autenticado",
+  "data": null,
+  "success": false
+}
+```
+</ResponseExample>
+
+---
+
+## List Establishments
+
+<CodeGroup>
+```bash GET /establecimiento/listar
+curl -X GET https://api.tambo360.com/establecimiento/listar \
+  -H "Cookie: token=<jwt_token>"
+```
+</CodeGroup>
+
+Retrieves the establishment(s) registered for the authenticated user.
+
+### Response
+
+<ResponseField name="statusCode" type="integer">
+  HTTP status code (200 for success)
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  "Establecimientos obtenidos correctamente"
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  Establishment data:
+  <ResponseField name="idEstablecimiento" type="string">
+    UUID of the establishment
+  </ResponseField>
+  <ResponseField name="nombre" type="string">
+    Establishment name
+  </ResponseField>
+  <ResponseField name="localidad" type="string">
+    Locality/city
+  </ResponseField>
+  <ResponseField name="provincia" type="string">
+    Province/state
+  </ResponseField>
+  <ResponseField name="idUsuario" type="string">
+    UUID of the owner user
+  </ResponseField>
+</ResponseField>
+
+<ResponseField name="success" type="boolean">
+  Indicates success (true)
+</ResponseField>
+
+<ResponseExample>
+```json 200 Success
+{
+  "statusCode": 200,
+  "message": "Establecimientos obtenidos correctamente",
+  "data": {
+    "idEstablecimiento": "c2b8e8a2-4f92-4f3f-b0c5-1a2b3c4d5e6f",
+    "nombre": "Establecimiento Norte",
+    "localidad": "Rafaela",
+    "provincia": "Santa Fe",
+    "idUsuario": "a1b2c3d4-5678-90ab-cdef-1234567890ab"
+  },
+  "success": true
+}
+```
+
+```json 401 Unauthorized
+{
+  "statusCode": 401,
+  "message": "Usuario no autenticado",
+  "data": null,
+  "success": false
+}
+```
+</ResponseExample>
+
+---
+
+## Error Responses
+
+All endpoints may return the following error responses:
+
+### 400 Bad Request
+- Invalid input data
+- Validation errors
+- User already has an establishment
+
+### 401 Unauthorized
+- Missing authentication token
+- Invalid or expired JWT token
+
+### 500 Internal Server Error
+- Unexpected server error
+- Database connection issues

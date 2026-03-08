@@ -1,0 +1,683 @@
+---
+title: React Query (TanStack Query)
+description: Server state management, data fetching, and caching patterns with TanStack Query in Tambo360
+---
+
+Tambo360 uses **TanStack Query** (formerly React Query) v5 for all server state management. It provides automatic caching, background refetching, optimistic updates, and error handling out of the box.
+
+## Why TanStack Query?
+
+<CardGroup cols={2}>
+  <Card title="Automatic Caching" icon="database">
+    Data is cached and reused across components automatically
+  </Card>
+  <Card title="Background Sync" icon="sync">
+    Stale data is refetched in the background
+  </Card>
+  <Card title="Optimistic Updates" icon="bolt">
+    Update UI instantly before server confirms
+  </Card>
+  <Card title="Error Handling" icon="triangle-exclamation">
+    Built-in retry logic and error states
+  </Card>
+</CardGroup>
+
+## Setup
+
+### Query Client Configuration
+
+The QueryClient is configured at the app root:
+
+```tsx App.tsx
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+
+const queryClient = new QueryClient()
+
+export const App: React.FC = () => {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <Router>
+          <AppRoutes />
+        </Router>
+      </AuthProvider>
+    </QueryClientProvider>
+  )
+}
+```
+
+Location: `apps/frontend/App.tsx:9`
+
+<Note>
+  The QueryClientProvider must wrap all components that use TanStack Query hooks.
+</Note>
+
+## Query Keys
+
+Query keys uniquely identify queries for caching and invalidation.
+
+### Centralized Query Keys
+
+All query keys are defined in a centralized file:
+
+```typescript queryKeys.ts
+/**
+ * Centralized Query Keys for TanStack Query
+ *
+ * Benefits:
+ * - Type-safe query key management
+ * - Easy invalidation patterns
+ * - Consistent naming across the app
+ */
+
+import { BatchFilters } from '@/src/types/batch'
+import { GraphParams } from '@/src/types/dashboard'
+
+// Base keys for each feature
+export const baseKeys = {
+  auth: ['auth'] as const,
+  batch: ['batch'] as const,
+  product: ['product'] as const,
+  cost: ['cost'] as const,
+  dashboard: ['dashboard'] as const,
+  alert: ['alert'] as const,
+} as const
+
+// Auth related keys
+export const authKeys = {
+  all: baseKeys.auth,
+  login: [...baseKeys.auth, 'login'] as const,
+  currentUser: [...baseKeys.auth, 'currentUser'] as const,
+  logout: [...baseKeys.auth, 'logout'] as const,
+  changePassword: [...baseKeys.auth, 'changePassword'] as const,
+} as const
+
+// Batch related keys
+export const batchKeys = {
+  all: baseKeys.batch,
+  lists: () => [...baseKeys.batch, 'list'] as const,
+  filters: (filters: BatchFilters) =>
+    [...baseKeys.batch, 'filters', filters] as const,
+  detail: (id: string) => [...baseKeys.batch, id] as const,
+  day: () => [...baseKeys.batch, 'today'] as const,
+} as const
+
+export const alertKeys = {
+  all: baseKeys.alert,
+  lists: () => [...baseKeys.alert, 'list'] as const,
+  filters: (range: string) => [...baseKeys.alert, 'filters', range] as const,
+  lasts: () => [...baseKeys.alert, 'lasts'] as const,
+  noViewed: () => [...baseKeys.alert, 'noViewed'] as const,
+  detail: (id: string) => [...baseKeys.alert, id] as const,
+}
+
+export const dashboardKeys = {
+  graph: (params: GraphParams) =>
+    [...baseKeys.dashboard, 'graph', params] as const,
+  current: () => [...baseKeys.dashboard, 'current'] as const,
+}
+
+// Export all keys for easy access
+export const queryKeys = {
+  auth: authKeys,
+  batch: batchKeys,
+  alert: alertKeys,
+  dashboard: dashboardKeys,
+} as const
+```
+
+Location: `apps/frontend/src/utils/queryKeys.ts`
+
+### Query Key Hierarchy
+
+```
+['batch']                           # All batches
+['batch', 'list']                   # Batch lists
+['batch', 'filters', {...}]         # Filtered batches
+['batch', '123']                    # Specific batch
+['batch', 'today']                  # Today's batches
+```
+
+## useQuery - Fetching Data
+
+`useQuery` is used for GET requests and data fetching.
+
+### Basic Pattern
+
+```typescript
+import { useQuery } from '@tanstack/react-query'
+import { queryKeys } from '@/src/utils/queryKeys'
+import { getBatches } from '@/src/utils/api/batch.api'
+
+export function useBatches({ filters }: { filters: BatchFilters }) {
+  return useQuery({
+    queryKey: queryKeys.batch.filters(filters),
+    queryFn: async () => {
+      const { data } = await getBatches({ filters })
+      return data
+    },
+    staleTime: 5 * 60 * 1000,      // 5 minutes
+    refetchOnWindowFocus: false,
+  })
+}
+```
+
+Location: `apps/frontend/src/hooks/batch/useBatches.ts`
+
+### useQuery Options
+
+<Accordion title="queryKey">
+  Unique identifier for the query. Must be an array.
+  
+  ```typescript
+  queryKey: queryKeys.batch.filters(filters)
+  ```
+</Accordion>
+
+<Accordion title="queryFn">
+  Function that returns a Promise. Fetches the actual data.
+  
+  ```typescript
+  queryFn: async () => {
+    const { data } = await api.get('/batches')
+    return data
+  }
+  ```
+</Accordion>
+
+<Accordion title="staleTime">
+  Time in ms before data is considered stale. Stale data is refetched in the background.
+  
+  ```typescript
+  staleTime: 5 * 60 * 1000  // 5 minutes
+  ```
+</Accordion>
+
+<Accordion title="refetchOnWindowFocus">
+  Whether to refetch when window regains focus.
+  
+  ```typescript
+  refetchOnWindowFocus: false  // Don't refetch on focus
+  ```
+</Accordion>
+
+<Accordion title="enabled">
+  Conditionally enable/disable the query.
+  
+  ```typescript
+  enabled: !!userId  // Only run if userId exists
+  ```
+</Accordion>
+
+### Using Query Data in Components
+
+```tsx
+import { useBatches } from '@/src/hooks/batch/useBatches'
+
+const BatchList = () => {
+  const { data, isPending, error, isError } = useBatches({ 
+    filters: { status: 'active' } 
+  })
+
+  if (isPending) {
+    return <LoadingSpinner />
+  }
+
+  if (isError) {
+    return <div>Error: {error.message}</div>
+  }
+
+  return (
+    <div>
+      {data.batches.map((batch) => (
+        <BatchCard key={batch.id} batch={batch} />
+      ))}
+    </div>
+  )
+}
+```
+
+### Return Values
+
+```typescript
+const {
+  data,           // The data returned from queryFn (undefined while loading)
+  isPending,      // True while loading for the first time
+  isLoading,      // True while loading (including background refetches)
+  isError,        // True if an error occurred
+  error,          // The error object if isError is true
+  isSuccess,      // True if query succeeded
+  refetch,        // Manually trigger a refetch
+  status,         // 'pending' | 'error' | 'success'
+  fetchStatus,    // 'fetching' | 'paused' | 'idle'
+} = useQuery(...)
+```
+
+## useMutation - Updating Data
+
+`useMutation` is used for POST, PUT, DELETE requests and side effects.
+
+### Basic Pattern
+
+```typescript useLogin.ts
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { loginUser } from '@/src/utils/api/auth.api'
+import { queryKeys } from '@/src/utils/queryKeys'
+
+export function useLogin() {
+  const queryClient = useQueryClient()
+  
+  return useMutation<
+    AxiosResponse<{ user: User; token: string }>,  // Success response type
+    AxiosError<{ message: string }>,                // Error type
+    LoginData                                        // Variables type
+  >({
+    mutationFn: async (values: LoginData) => {
+      const { data } = await loginUser(values)
+      return data
+    },
+    onSuccess: () => {
+      // Invalidate and refetch user data
+      queryClient.invalidateQueries({ 
+        queryKey: queryKeys.auth.currentUser 
+      })
+    },
+  })
+}
+```
+
+Location: `apps/frontend/src/hooks/auth/useLogin.ts`
+
+### useMutation Options
+
+<Accordion title="mutationFn">
+  Function that performs the mutation. Receives variables as argument.
+  
+  ```typescript
+  mutationFn: async (values: LoginData) => {
+    const { data } = await api.post('/auth/login', values)
+    return data
+  }
+  ```
+</Accordion>
+
+<Accordion title="onSuccess">
+  Called when mutation succeeds. Use for invalidating queries or showing success messages.
+  
+  ```typescript
+  onSuccess: (data, variables) => {
+    queryClient.invalidateQueries({ queryKey: queryKeys.batch.all })
+    toast.success('Batch created successfully')
+  }
+  ```
+</Accordion>
+
+<Accordion title="onError">
+  Called when mutation fails.
+  
+  ```typescript
+  onError: (error) => {
+    toast.error(error.response?.data?.message || 'An error occurred')
+  }
+  ```
+</Accordion>
+
+<Accordion title="onMutate">
+  Called before mutation. Use for optimistic updates.
+  
+  ```typescript
+  onMutate: async (newBatch) => {
+    // Cancel outgoing refetches
+    await queryClient.cancelQueries({ queryKey: queryKeys.batch.lists() })
+    
+    // Snapshot previous value
+    const previousBatches = queryClient.getQueryData(queryKeys.batch.lists())
+    
+    // Optimistically update
+    queryClient.setQueryData(queryKeys.batch.lists(), (old) => [...old, newBatch])
+    
+    return { previousBatches }
+  }
+  ```
+</Accordion>
+
+### Using Mutations in Components
+
+```tsx
+import { useCreateBatch } from '@/src/hooks/batch/useCreateBatch'
+import { useForm } from 'react-hook-form'
+import { toast } from 'sonner'
+
+const CreateBatchForm = () => {
+  const { mutateAsync, isPending } = useCreateBatch()
+  const { register, handleSubmit } = useForm()
+
+  const onSubmit = handleSubmit(async (data) => {
+    try {
+      await mutateAsync(data)
+      toast.success('Lote creado exitosamente')
+    } catch (error) {
+      toast.error('Error al crear lote')
+    }
+  })
+
+  return (
+    <form onSubmit={onSubmit}>
+      <input {...register('name')} />
+      <button type="submit" disabled={isPending}>
+        {isPending ? 'Creando...' : 'Crear Lote'}
+      </button>
+    </form>
+  )
+}
+```
+
+### Return Values
+
+```typescript
+const {
+  mutate,         // Trigger mutation (fire and forget)
+  mutateAsync,    // Trigger mutation (returns Promise)
+  isPending,      // True while mutation is in progress
+  isError,        // True if mutation failed
+  error,          // Error object
+  isSuccess,      // True if mutation succeeded
+  data,           // Data returned from mutation
+  reset,          // Reset mutation state
+} = useMutation(...)
+```
+
+## Real-World Examples
+
+### Example 1: Fetching Dashboard Data
+
+```typescript useCurrentMonth.ts
+import { useQuery } from '@tanstack/react-query'
+import { queryKeys } from '@/src/utils/queryKeys'
+import { api } from '@/src/services/api'
+
+export function useCurrentMonth() {
+  return useQuery({
+    queryKey: queryKeys.dashboard.current(),
+    queryFn: async () => {
+      const { data } = await api.get('/dashboard/current-month')
+      return data
+    },
+    staleTime: 2 * 60 * 1000,  // 2 minutes
+  })
+}
+```
+
+Location: `apps/frontend/src/hooks/dashboard/useCurrentMonth.ts`
+
+Usage:
+
+```tsx Dashboard.tsx
+import { useCurrentMonth } from '@/src/hooks/dashboard/useCurrentMonth'
+import { StatCard } from '@/src/components/shared/StatCard'
+
+const Dashboard = () => {
+  const { data, isPending } = useCurrentMonth()
+
+  return (
+    <div className="grid grid-cols-4 gap-4">
+      <StatCard
+        title="Queso Producido"
+        value={data?.data.actual.quesos}
+        unit=" Kg"
+        isPending={isPending}
+      />
+    </div>
+  )
+}
+```
+
+Location: `apps/frontend/src/pages/Dashboard.tsx:9`
+
+### Example 2: Fetching with Filters
+
+```typescript useBatches.ts
+import { BatchFilters } from '@/src/types/batch'
+import { getBatches } from '@/src/utils/api/batch.api'
+import { queryKeys } from '@/src/utils/queryKeys'
+import { useQuery } from '@tanstack/react-query'
+
+interface BatchesFilters {
+  filters: BatchFilters
+}
+
+export function useBatches({ filters }: BatchesFilters) {
+  return useQuery({
+    queryKey: queryKeys.batch.filters(filters),
+    queryFn: async () => {
+      const { data } = await getBatches({ filters })
+      return data
+    },
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  })
+}
+```
+
+Location: `apps/frontend/src/hooks/batch/useBatches.ts`
+
+### Example 3: Alert Notifications
+
+```typescript useNoViewedAlerts.ts
+import { useQuery } from '@tanstack/react-query'
+import { queryKeys } from '@/src/utils/queryKeys'
+import { api } from '@/src/services/api'
+
+interface UseNoViewedAlertsProps {
+  id: string  // Establishment ID
+}
+
+export function useNoViewedAlerts({ id }: UseNoViewedAlertsProps) {
+  return useQuery({
+    queryKey: queryKeys.alert.noViewed(),
+    queryFn: async () => {
+      const { data } = await api.get(`/alerts/no-viewed/${id}`)
+      return data
+    },
+    refetchInterval: 30000,  // Refetch every 30 seconds
+  })
+}
+```
+
+Location: `apps/frontend/src/hooks/alerts/useNoViewedAlerts.ts`
+
+Usage in Sidebar:
+
+```tsx AppSidebar.tsx
+import { useNoViewedAlerts } from '@/src/hooks/alerts/useNoViewedAlerts'
+import { useAuth } from '@/src/context/AuthContext'
+
+export function AppSidebar() {
+  const { user } = useAuth()
+  const { data } = useNoViewedAlerts({
+    id: user.establecimientos[0].idEstablecimiento,
+  })
+
+  return (
+    <Link to="/tambo-engine">
+      TamboEngine
+      {data && data.cantidad > 0 && (
+        <span className="badge">{data.cantidad}</span>
+      )}
+    </Link>
+  )
+}
+```
+
+Location: `apps/frontend/src/components/layout/AppSidebar.tsx:22`
+
+### Example 4: Creating a Batch
+
+```typescript useCreateBatch.ts
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { createBatch } from '@/src/utils/api/batch.api'
+import { queryKeys } from '@/src/utils/queryKeys'
+
+export function useCreateBatch() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (batchData: CreateBatchData) => {
+      const { data } = await createBatch(batchData)
+      return data
+    },
+    onSuccess: () => {
+      // Invalidate all batch queries
+      queryClient.invalidateQueries({ 
+        queryKey: queryKeys.batch.all 
+      })
+      
+      // Also invalidate dashboard data
+      queryClient.invalidateQueries({ 
+        queryKey: queryKeys.dashboard.current() 
+      })
+    },
+  })
+}
+```
+
+Location: `apps/frontend/src/hooks/batch/useCreateBatch.ts`
+
+## Cache Invalidation
+
+Invalidating queries refetches them if they're currently being used.
+
+### Invalidate by Key
+
+```typescript
+import { useQueryClient } from '@tanstack/react-query'
+import { queryKeys } from '@/src/utils/queryKeys'
+
+const queryClient = useQueryClient()
+
+// Invalidate all batch queries
+queryClient.invalidateQueries({ 
+  queryKey: queryKeys.batch.all 
+})
+
+// Invalidate specific batch
+queryClient.invalidateQueries({ 
+  queryKey: queryKeys.batch.detail('123') 
+})
+
+// Invalidate batch lists only
+queryClient.invalidateQueries({ 
+  queryKey: queryKeys.batch.lists() 
+})
+```
+
+### Invalidation Patterns
+
+```typescript
+// After creating a batch
+onSuccess: () => {
+  queryClient.invalidateQueries({ queryKey: queryKeys.batch.all })
+}
+
+// After updating a batch
+onSuccess: (data, variables) => {
+  queryClient.invalidateQueries({ queryKey: queryKeys.batch.detail(variables.id) })
+  queryClient.invalidateQueries({ queryKey: queryKeys.batch.lists() })
+}
+
+// After deleting a batch
+onSuccess: () => {
+  queryClient.invalidateQueries({ queryKey: queryKeys.batch.all })
+  queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.current() })
+}
+```
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Use centralized query keys" icon="key">
+    Always import query keys from `queryKeys.ts` for consistency
+  </Card>
+  <Card title="Set appropriate staleTime" icon="clock">
+    Longer staleTime reduces unnecessary refetches
+  </Card>
+  <Card title="Invalidate related queries" icon="sync">
+    When mutating, invalidate all affected queries
+  </Card>
+  <Card title="Handle loading states" icon="spinner">
+    Always show loading UI when `isPending` is true
+  </Card>
+</CardGroup>
+
+<Card title="Use mutateAsync for error handling" icon="exclamation-triangle">
+  `mutateAsync` returns a Promise, making it easier to handle errors in forms:
+  
+  ```tsx
+  const onSubmit = async (data) => {
+    try {
+      await mutateAsync(data)
+      toast.success('Success!')
+    } catch (error) {
+      toast.error('Failed!')
+    }
+  }
+  ```
+</Card>
+
+<Warning>
+  Don't use `refetchInterval` for real-time data. Use WebSockets or Server-Sent Events instead.
+</Warning>
+
+## Common Hooks Structure
+
+All Tambo360 hooks follow a consistent structure:
+
+```
+apps/frontend/src/hooks/
+├── auth/
+│   ├── useLogin.ts          # useMutation
+│   ├── useLogout.ts         # useMutation
+│   └── useRegister.ts       # useMutation
+├── batch/
+│   ├── useBatches.ts        # useQuery
+│   ├── useBatch.ts          # useQuery (single)
+│   ├── useCreateBatch.ts    # useMutation
+│   ├── useUpdateBatch.ts    # useMutation
+│   └── useDeleteBatch.ts    # useMutation
+├── dashboard/
+│   ├── useCurrentMonth.ts   # useQuery
+│   └── useGraph.ts          # useQuery
+└── alerts/
+    ├── useAlerts.ts         # useQuery
+    ├── useLastsAlerts.ts    # useQuery
+    ├── useNoViewedAlerts.ts # useQuery
+    └── useViewedAlert.ts    # useMutation
+```
+
+## Related Documentation
+
+<CardGroup cols={2}>
+  <Card title="Auth Context" icon="lock" href="/frontend/auth-context">
+    How auth integrates with React Query
+  </Card>
+  <Card title="API Services" icon="server" href="/backend/api-reference">
+    Backend API endpoints
+  </Card>
+  <Card title="TypeScript Types" icon="code" href="/frontend/overview">
+    Type definitions for API responses
+  </Card>
+  <Card title="Form Handling" icon="file-lines" href="/frontend/components/forms">
+    Using mutations in forms
+  </Card>
+</CardGroup>
+
+## External Resources
+
+<CardGroup cols={2}>
+  <Card title="TanStack Query Docs" icon="book" href="https://tanstack.com/query/latest">
+    Official TanStack Query documentation
+  </Card>
+  <Card title="Query Keys Guide" icon="key" href="https://tanstack.com/query/latest/docs/react/guides/query-keys">
+    Best practices for query keys
+  </Card>
+</CardGroup>

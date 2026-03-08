@@ -1,0 +1,664 @@
+---
+title: Database Setup
+description: Configure PostgreSQL database and run Prisma migrations for Tambo360
+icon: database
+---
+
+## Overview
+
+Tambo360 uses PostgreSQL 15 as its primary database and Prisma as the ORM (Object-Relational Mapping) tool. This guide covers database installation, configuration, schema management, and migrations.
+
+<Note>
+  Prisma provides type-safe database access with automatic migration generation and a powerful query builder.
+</Note>
+
+## Database Technology Stack
+
+<CardGroup cols={3}>
+  <Card title="PostgreSQL" icon="database">
+    Version 15
+  </Card>
+  <Card title="Prisma ORM" icon="layer-group">
+    Version 5.22.0
+  </Card>
+  <Card title="Prisma Client" icon="code">
+    Version 5.22.0
+  </Card>
+</CardGroup>
+
+## Install PostgreSQL
+
+<Tabs>
+  <Tab title="Docker (Recommended)">
+    The easiest way to run PostgreSQL is using Docker:
+    
+    ```bash
+    docker run -d \
+      --name tambo-postgres \
+      -e POSTGRES_USER=postgres \
+      -e POSTGRES_PASSWORD=tambo360 \
+      -e POSTGRES_DB=tambo \
+      -p 5433:5432 \
+      -v tambo_postgres_data:/var/lib/postgresql/data \
+      postgres:15
+    ```
+    
+    <Note>
+      This command uses port 5433 on the host to avoid conflicts with existing PostgreSQL installations.
+    </Note>
+  </Tab>
+  
+  <Tab title="Ubuntu/Debian">
+    ```bash
+    # Add PostgreSQL repository
+    sudo sh -c 'echo "deb http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list'
+    wget --quiet -O - https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo apt-key add -
+    
+    # Install PostgreSQL 15
+    sudo apt update
+    sudo apt install postgresql-15 postgresql-contrib-15
+    
+    # Start PostgreSQL service
+    sudo systemctl start postgresql
+    sudo systemctl enable postgresql
+    ```
+  </Tab>
+  
+  <Tab title="macOS">
+    ```bash
+    # Using Homebrew
+    brew install postgresql@15
+    
+    # Start PostgreSQL service
+    brew services start postgresql@15
+    ```
+  </Tab>
+  
+  <Tab title="Windows">
+    Download and install PostgreSQL from the [official website](https://www.postgresql.org/download/windows/).
+    
+    Use the installer wizard and note the password you set for the `postgres` user.
+  </Tab>
+</Tabs>
+
+### Verify Installation
+
+```bash
+# Check PostgreSQL version
+psql --version
+# Should output: psql (PostgreSQL) 15.x
+
+# Connect to PostgreSQL
+psql -U postgres -h localhost -p 5433
+```
+
+## Database Configuration
+
+### Create Database
+
+Create the Tambo360 database:
+
+```sql
+-- Connect as postgres user
+psql -U postgres -h localhost -p 5433
+
+-- Create database
+CREATE DATABASE tambo;
+
+-- Create user (optional)
+CREATE USER tambo_user WITH PASSWORD 'your_secure_password';
+
+-- Grant privileges
+GRANT ALL PRIVILEGES ON DATABASE tambo TO tambo_user;
+
+-- Exit
+\q
+```
+
+### Database Connection String
+
+Set the `DATABASE_URL` environment variable:
+
+```bash
+# For Docker PostgreSQL (port 5433)
+export DATABASE_URL="postgresql://postgres:tambo360@localhost:5433/tambo"
+
+# For local PostgreSQL (port 5432)
+export DATABASE_URL="postgresql://postgres:yourpassword@localhost:5432/tambo"
+
+# For production with connection pooling
+export DATABASE_URL="postgresql://user:password@host:5432/tambo?schema=public&connection_limit=10"
+```
+
+<Warning>
+  Never commit database credentials to version control. Always use environment variables.
+</Warning>
+
+## Prisma Schema
+
+The Prisma schema defines the database structure. Located at `apps/backend/prisma/schema.prisma`:
+
+```prisma schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Enums
+enum Unidad {
+  kg
+  litros
+}
+
+enum Moneda {
+  USD
+  EUR
+  ARS
+}
+
+enum Categoria {
+  quesos
+  leches
+}
+
+enum TipoToken {
+  verificacion
+  recuperacion
+}
+
+enum TipoMerma {
+  Natural
+  Tecnica
+  Administrativa
+  Danio
+}
+
+enum ConceptoCosto {
+  insumos_basicos
+  leche_cruda
+  cuajo_y_fermentos
+  refrigeracion
+}
+
+// Models
+model Usuario {
+  idUsuario        String            @id @default(uuid())
+  correo           String            @unique
+  contrasena       String
+  nombre           String            @db.VarChar(50)
+  verificado       Boolean           @default(false)
+  fechaCreacion    DateTime          @default(now())
+  establecimientos Establecimiento[]
+  tokens           VerificarToken[]
+}
+
+model Establecimiento {
+  idEstablecimiento String           @id @default(uuid())
+  nombre            String
+  localidad         String
+  provincia         String
+  fechaCreacion     DateTime         @default(now())
+  idUsuario         String
+  usuario           Usuario          @relation(fields: [idUsuario], references: [idUsuario])
+  loteProducciones  LoteProduccion[]
+}
+
+model Producto {
+  idProducto       String           @id @default(uuid())
+  nombre           String
+  categoria        Categoria
+  loteProducciones LoteProduccion[]
+}
+
+model LoteProduccion {
+  idLote            String          @id @default(uuid())
+  numeroLote        Int             @default(autoincrement())
+  fechaProduccion   DateTime        @default(now())
+  idProducto        String
+  producto          Producto        @relation(fields: [idProducto], references: [idProducto])
+  cantidad          Decimal
+  unidad            Unidad
+  idEstablecimiento String
+  estado            Boolean         @default(false)
+  establecimiento   Establecimiento @relation(fields: [idEstablecimiento], references: [idEstablecimiento])
+  mermas            Merma[]
+  costosDirectos    CostosDirecto[]
+}
+
+model Merma {
+  idMerma       String         @id @default(uuid())
+  tipo          TipoMerma
+  observacion   String?
+  cantidad      Decimal
+  fechaCreacion DateTime       @default(now())
+  idLote        String
+  lote          LoteProduccion @relation(fields: [idLote], references: [idLote])
+}
+
+model CostosDirecto {
+  idCostoDirecto String         @id @default(uuid())
+  concepto       ConceptoCosto
+  monto          Decimal        @db.Decimal(13, 2)
+  observaciones  String?        @default("")
+  fechaCreacion  DateTime       @default(now())
+  idLote         String
+  lote           LoteProduccion @relation(fields: [idLote], references: [idLote])
+}
+
+model VerificarToken {
+  tokenid   String    @id @default(uuid())
+  idUsuario String
+  usuario   Usuario   @relation(fields: [idUsuario], references: [idUsuario])
+  tipo      TipoToken
+  tokenHash String
+  expiraEn  DateTime
+  usadoEn   DateTime?
+  creadoEn  DateTime  @default(now())
+
+  @@index([idUsuario, tipo])
+}
+```
+
+## Database Schema Overview
+
+### Core Models
+
+<AccordionGroup>
+  <Accordion title="Usuario (User)">
+    Stores user authentication and account information.
+    
+    **Fields:**
+    - `idUsuario`: Unique UUID identifier
+    - `correo`: Email address (unique)
+    - `contrasena`: Hashed password
+    - `nombre`: User's name (max 50 characters)
+    - `verificado`: Email verification status
+    - `fechaCreacion`: Account creation timestamp
+    
+    **Relations:**
+    - Has many `Establecimiento` (establishments)
+    - Has many `VerificarToken` (verification tokens)
+  </Accordion>
+
+  <Accordion title="Establecimiento (Establishment)">
+    Represents dairy farm establishments owned by users.
+    
+    **Fields:**
+    - `idEstablecimiento`: Unique UUID identifier
+    - `nombre`: Establishment name
+    - `localidad`: City/locality
+    - `provincia`: Province/state
+    - `fechaCreacion`: Creation timestamp
+    - `idUsuario`: Owner's user ID
+    
+    **Relations:**
+    - Belongs to one `Usuario`
+    - Has many `LoteProduccion` (production batches)
+  </Accordion>
+
+  <Accordion title="Producto (Product)">
+    Catalog of dairy products that can be produced.
+    
+    **Fields:**
+    - `idProducto`: Unique UUID identifier
+    - `nombre`: Product name
+    - `categoria`: Category (quesos/leches)
+    
+    **Relations:**
+    - Has many `LoteProduccion`
+  </Accordion>
+
+  <Accordion title="LoteProduccion (Production Batch)">
+    Tracks individual production batches with costs and waste.
+    
+    **Fields:**
+    - `idLote`: Unique UUID identifier
+    - `numeroLote`: Auto-incrementing batch number
+    - `fechaProduccion`: Production date
+    - `cantidad`: Quantity produced
+    - `unidad`: Unit of measurement (kg/litros)
+    - `estado`: Status flag
+    
+    **Relations:**
+    - Belongs to `Producto` and `Establecimiento`
+    - Has many `Merma` (waste records)
+    - Has many `CostosDirecto` (direct costs)
+  </Accordion>
+
+  <Accordion title="Merma (Waste/Loss)">
+    Records production waste and losses.
+    
+    **Fields:**
+    - `idMerma`: Unique UUID identifier
+    - `tipo`: Type of waste (Natural/Tecnica/Administrativa/Danio)
+    - `cantidad`: Quantity lost
+    - `observacion`: Optional notes
+    - `fechaCreacion`: Timestamp
+    
+    **Relations:**
+    - Belongs to one `LoteProduccion`
+  </Accordion>
+
+  <Accordion title="CostosDirecto (Direct Costs)">
+    Tracks direct costs associated with production batches.
+    
+    **Fields:**
+    - `idCostoDirecto`: Unique UUID identifier
+    - `concepto`: Cost concept/category
+    - `monto`: Amount (decimal with 13 digits, 2 decimal places)
+    - `observaciones`: Optional notes
+    - `fechaCreacion`: Timestamp
+    
+    **Relations:**
+    - Belongs to one `LoteProduccion`
+  </Accordion>
+
+  <Accordion title="VerificarToken (Verification Token)">
+    Stores tokens for email verification and password recovery.
+    
+    **Fields:**
+    - `tokenid`: Unique UUID identifier
+    - `idUsuario`: Associated user ID
+    - `tipo`: Token type (verificacion/recuperacion)
+    - `tokenHash`: Hashed token value
+    - `expiraEn`: Expiration timestamp
+    - `usadoEn`: Usage timestamp (nullable)
+    - `creadoEn`: Creation timestamp
+    
+    **Indexes:**
+    - Composite index on `(idUsuario, tipo)` for fast lookups
+  </Accordion>
+</AccordionGroup>
+
+## Running Migrations
+
+<Steps>
+  <Step title="Generate Prisma Client">
+    ```bash
+    cd apps/backend
+    npx prisma generate
+    ```
+    
+    This generates the type-safe Prisma Client based on your schema.
+  </Step>
+
+  <Step title="Create initial migration">
+    ```bash
+    npx prisma migrate dev --name init
+    ```
+    
+    This command:
+    - Creates a new migration file in `prisma/migrations/`
+    - Applies the migration to your development database
+    - Generates Prisma Client
+  </Step>
+
+  <Step title="Apply migrations to production">
+    ```bash
+    npx prisma migrate deploy
+    ```
+    
+    <Warning>
+      Always test migrations in a staging environment before applying to production.
+    </Warning>
+  </Step>
+
+  <Step title="Seed the database (optional)">
+    ```bash
+    npm run seed
+    # or
+    npx prisma db seed
+    ```
+    
+    This runs the seed script at `src/lib/seedProductos.ts`.
+  </Step>
+</Steps>
+
+## Prisma Commands Reference
+
+### Schema Management
+
+```bash
+# Format schema file
+pnpm prisma format
+
+# Validate schema
+pnpm prisma validate
+
+# Generate Prisma Client
+pnpm prisma generate
+```
+
+### Migration Management
+
+```bash
+# Create and apply migration (dev)
+pnpm prisma migrate dev --name migration_name
+
+# Apply migrations (production)
+pnpm prisma migrate deploy
+
+# Reset database (WARNING: deletes all data)
+pnpm prisma migrate reset
+
+# View migration status
+pnpm prisma migrate status
+
+# Resolve migration issues
+pnpm prisma migrate resolve --applied "migration_name"
+```
+
+### Database Introspection
+
+```bash
+# Pull schema from existing database
+pnpm prisma db pull
+
+# Push schema changes without migration
+pnpm prisma db push
+```
+
+### Prisma Studio
+
+Open a visual database editor:
+
+```bash
+pnpm prisma studio
+```
+
+Access at http://localhost:5555
+
+<Note>
+  Prisma Studio provides a user-friendly GUI for browsing and editing database records.
+</Note>
+
+## Database Seeding
+
+The seed script populates initial product data:
+
+```typescript src/lib/seedProductos.ts
+import { PrismaClient, Categoria } from '@prisma/client';
+
+const prisma = new PrismaClient();
+
+async function main() {
+  // Seed products
+  await prisma.producto.createMany({
+    data: [
+      { nombre: 'Queso Cremoso', categoria: Categoria.quesos },
+      { nombre: 'Queso Sardo', categoria: Categoria.quesos },
+      { nombre: 'Leche Entera', categoria: Categoria.leches },
+      { nombre: 'Leche Descremada', categoria: Categoria.leches },
+    ],
+    skipDuplicates: true,
+  });
+}
+
+main()
+  .catch((e) => console.error(e))
+  .finally(() => prisma.$disconnect());
+```
+
+Run the seed:
+
+```bash
+npm run seed
+```
+
+## Backup and Restore
+
+### Backup Database
+
+```bash
+# Using pg_dump
+pg_dump -U postgres -h localhost -p 5433 -d tambo -F c -f tambo_backup_$(date +%Y%m%d).dump
+
+# Docker database backup
+docker exec -t tambo-db pg_dumpall -c -U postgres > tambo_backup_$(date +%Y%m%d).sql
+```
+
+### Restore Database
+
+```bash
+# Using pg_restore
+pg_restore -U postgres -h localhost -p 5433 -d tambo tambo_backup.dump
+
+# Docker database restore
+cat tambo_backup.sql | docker exec -i tambo-db psql -U postgres
+```
+
+<Warning>
+  Always test backups regularly by restoring to a test environment.
+</Warning>
+
+## Performance Optimization
+
+### Database Indexes
+
+The schema includes an index on `VerificarToken(idUsuario, tipo)` for fast token lookups:
+
+```prisma
+model VerificarToken {
+  // ... fields
+  
+  @@index([idUsuario, tipo])
+}
+```
+
+### Connection Pooling
+
+For production, configure connection pooling in the DATABASE_URL:
+
+```bash
+DATABASE_URL="postgresql://user:password@host:5432/tambo?connection_limit=10&pool_timeout=10"
+```
+
+### Query Optimization
+
+Use Prisma's `select` and `include` for efficient queries:
+
+```typescript
+// Only fetch needed fields
+const user = await prisma.usuario.findUnique({
+  where: { idUsuario },
+  select: {
+    nombre: true,
+    correo: true,
+    establecimientos: {
+      select: { nombre: true, localidad: true }
+    }
+  }
+});
+```
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Cannot connect to database">
+    Check if PostgreSQL is running:
+    
+    ```bash
+    # Check Docker container
+    docker ps | grep postgres
+    
+    # Check local service
+    sudo systemctl status postgresql
+    
+    # Test connection
+    psql -U postgres -h localhost -p 5433 -d tambo
+    ```
+  </Accordion>
+
+  <Accordion title="Migration failed">
+    Check migration status and resolve:
+    
+    ```bash
+    npx prisma migrate status
+    
+    # Mark as applied if manually fixed
+    npx prisma migrate resolve --applied "migration_name"
+    
+    # Rollback (dev only)
+    npx prisma migrate reset
+    ```
+  </Accordion>
+
+  <Accordion title="Prisma Client out of sync">
+    Regenerate Prisma Client:
+    
+    ```bash
+    npx prisma generate
+    
+    # If issues persist, clean and regenerate
+    rm -rf node_modules/.prisma
+    npx prisma generate
+    ```
+  </Accordion>
+
+  <Accordion title="Permission denied errors">
+    Grant proper permissions to database user:
+    
+    ```sql
+    GRANT ALL PRIVILEGES ON DATABASE tambo TO tambo_user;
+    GRANT ALL ON SCHEMA public TO tambo_user;
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Use Migrations" icon="code-branch">
+    Always use Prisma migrations instead of manual schema changes.
+  </Card>
+  
+  <Card title="Version Control" icon="git-alt">
+    Commit migration files to version control.
+  </Card>
+  
+  <Card title="Backup Regularly" icon="floppy-disk">
+    Schedule automated backups of production databases.
+  </Card>
+  
+  <Card title="Test Migrations" icon="flask">
+    Test all migrations in staging before production deployment.
+  </Card>
+</CardGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Environment Variables" icon="key" href="/guides/environment-variables">
+    Configure DATABASE_URL and other settings
+  </Card>
+  <Card title="API Reference" icon="code" href="/api-reference/introduction">
+    Learn how to query the database via API
+  </Card>
+  <Card title="Deployment" icon="rocket" href="/guides/deployment">
+    Deploy your database to production
+  </Card>
+</CardGroup>

@@ -1,0 +1,389 @@
+---
+title: 'Dashboard Endpoints'
+description: 'API reference for production analytics and dashboard data'
+---
+
+## Overview
+
+The Dashboard API provides aggregated production metrics, trends, and analytics data for visualization and business intelligence. It offers monthly summaries and historical production graphs.
+
+## Base URL
+
+```
+/dashboard
+```
+
+**Authentication Required:** Yes (all endpoints require cookie-based JWT authentication)
+
+---
+
+## Get Current Month Summary
+
+<CodeGroup>
+```bash GET /dashboard/mes-actual
+curl -X GET https://api.tambo360.com/dashboard/mes-actual \
+  -H "Cookie: token=<jwt_token>"
+```
+</CodeGroup>
+
+Retrieves production metrics for the current month with percentage variations compared to the previous month.
+
+### Response
+
+<ResponseField name="statusCode" type="integer">
+  HTTP status code (200 for success)
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  "Resumen del mes actual"
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  Monthly summary data:
+  <ResponseField name="actual" type="object">
+    Current month metrics:
+    <ResponseField name="leches" type="number">
+      Total milk production (in kg or liters)
+    </ResponseField>
+    <ResponseField name="quesos" type="number">
+      Total cheese production (in kg)
+    </ResponseField>
+    <ResponseField name="mermas" type="number">
+      Total waste amount
+    </ResponseField>
+    <ResponseField name="costos" type="number">
+      Total direct costs
+    </ResponseField>
+  </ResponseField>
+  <ResponseField name="variaciones" type="object">
+    Percentage changes from previous month:
+    <ResponseField name="leches" type="number">
+      Milk production variation (nullable if no previous data)
+    </ResponseField>
+    <ResponseField name="quesos" type="number">
+      Cheese production variation (nullable if no previous data)
+    </ResponseField>
+    <ResponseField name="mermas" type="number">
+      Waste variation (nullable if no previous data)
+    </ResponseField>
+    <ResponseField name="costos" type="number">
+      Costs variation (nullable if no previous data)
+    </ResponseField>
+  </ResponseField>
+  <ResponseField name="mesPrevio" type="string">
+    Name of the previous month (e.g., "Febrero")
+  </ResponseField>
+</ResponseField>
+
+<ResponseField name="success" type="boolean">
+  Indicates success (true)
+</ResponseField>
+
+<ResponseExample>
+```json 200 Success
+{
+  "statusCode": 200,
+  "message": "Resumen del mes actual",
+  "data": {
+    "actual": {
+      "leches": 1200,
+      "quesos": 850,
+      "mermas": 35,
+      "costos": 42000
+    },
+    "variaciones": {
+      "leches": 12.5,
+      "quesos": -5.2,
+      "mermas": 3.1,
+      "costos": 8.7
+    },
+    "mesPrevio": "Febrero"
+  },
+  "success": true
+}
+```
+
+```json 200 First Month (No Previous Data)
+{
+  "statusCode": 200,
+  "message": "Resumen del mes actual",
+  "data": {
+    "actual": {
+      "leches": 450,
+      "quesos": 320,
+      "mermas": 12,
+      "costos": 15000
+    },
+    "variaciones": {
+      "leches": null,
+      "quesos": null,
+      "mermas": null,
+      "costos": null
+    },
+    "mesPrevio": "Febrero"
+  },
+  "success": true
+}
+```
+
+```json 400 No Establishment
+{
+  "statusCode": 400,
+  "message": "El usuario no tiene un establecimiento registrado",
+  "data": null,
+  "success": false
+}
+```
+
+```json 401 Unauthorized
+{
+  "statusCode": 401,
+  "message": "Usuario no autenticado",
+  "data": null,
+  "success": false
+}
+```
+</ResponseExample>
+
+---
+
+## Get Production Graph Data
+
+<CodeGroup>
+```bash GET /dashboard/grafico
+curl -X GET "https://api.tambo360.com/dashboard/grafico?producto=quesos&metrica=cantidad" \
+  -H "Cookie: token=<jwt_token>"
+```
+</CodeGroup>
+
+Retrieves aggregated production data for the last 6 months plus the current month, filtered by product category and metric type. Useful for generating production trend charts.
+
+### Query Parameters
+
+<ParamField query="producto" type="string" required>
+  Product category to analyze. Valid values:
+  - **leches**: Milk products
+  - **quesos**: Cheese products
+</ParamField>
+
+<ParamField query="metrica" type="string" required>
+  Metric to calculate. Valid values:
+  - **cantidad**: Production quantity
+  - **mermas**: Waste amount
+  - **costos**: Direct costs
+</ParamField>
+
+### Response
+
+<ResponseField name="statusCode" type="integer">
+  HTTP status code (200 for success)
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  "Resumen de los ultimo 6 meses"
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  Graph data:
+  <ResponseField name="resultado" type="array">
+    Array of monthly data points (up to 7 months):
+    <ResponseField name="mes" type="string">
+      Month name in Spanish (e.g., "Marzo", "Febrero")
+    </ResponseField>
+    <ResponseField name="anio" type="integer">
+      Year (e.g., 2026)
+    </ResponseField>
+    <ResponseField name="valor" type="number">
+      Aggregated value for the specified metric
+    </ResponseField>
+  </ResponseField>
+  <ResponseField name="lote" type="boolean">
+    Indicates if there are batches in the queried period
+  </ResponseField>
+</ResponseField>
+
+<ResponseField name="success" type="boolean">
+  Indicates success (true)
+</ResponseField>
+
+<ResponseExample>
+```json 200 Success - Cheese Quantity
+{
+  "statusCode": 200,
+  "message": "Resumen de los ultimo 6 meses",
+  "data": {
+    "resultado": [
+      {
+        "mes": "Septiembre",
+        "anio": 2025,
+        "valor": 650
+      },
+      {
+        "mes": "Octubre",
+        "anio": 2025,
+        "valor": 720
+      },
+      {
+        "mes": "Noviembre",
+        "anio": 2025,
+        "valor": 680
+      },
+      {
+        "mes": "Diciembre",
+        "anio": 2025,
+        "valor": 890
+      },
+      {
+        "mes": "Enero",
+        "anio": 2026,
+        "valor": 750
+      },
+      {
+        "mes": "Febrero",
+        "anio": 2026,
+        "valor": 820
+      },
+      {
+        "mes": "Marzo",
+        "anio": 2026,
+        "valor": 850
+      }
+    ],
+    "lote": true
+  },
+  "success": true
+}
+```
+
+```json 200 Success - Milk Costs
+{
+  "statusCode": 200,
+  "message": "Resumen de los ultimo 6 meses",
+  "data": {
+    "resultado": [
+      {
+        "mes": "Octubre",
+        "anio": 2025,
+        "valor": 28500.50
+      },
+      {
+        "mes": "Noviembre",
+        "anio": 2025,
+        "valor": 31200.75
+      },
+      {
+        "mes": "Diciembre",
+        "anio": 2025,
+        "valor": 29800.25
+      },
+      {
+        "mes": "Enero",
+        "anio": 2026,
+        "valor": 33500.00
+      },
+      {
+        "mes": "Febrero",
+        "anio": 2026,
+        "valor": 35100.50
+      },
+      {
+        "mes": "Marzo",
+        "anio": 2026,
+        "valor": 38200.75
+      }
+    ],
+    "lote": true
+  },
+  "success": true
+}
+```
+
+```json 200 No Data
+{
+  "statusCode": 200,
+  "message": "Resumen de los ultimo 6 meses",
+  "data": {
+    "resultado": [],
+    "lote": false
+  },
+  "success": true
+}
+```
+
+```json 400 Missing Parameters
+{
+  "statusCode": 400,
+  "message": "La métrica y el producto son obligatorios",
+  "data": null,
+  "success": false
+}
+```
+
+```json 400 Invalid Parameters
+{
+  "statusCode": 400,
+  "message": "Producto o métrica no válidos",
+  "data": null,
+  "success": false
+}
+```
+
+```json 401 Unauthorized
+{
+  "statusCode": 401,
+  "message": "Usuario no autenticado",
+  "data": null,
+  "success": false
+}
+```
+</ResponseExample>
+
+---
+
+## Understanding Variations
+
+The `variaciones` field in the monthly summary shows percentage changes:
+
+- **Positive values** (e.g., 12.5): Indicates an increase compared to the previous month
+- **Negative values** (e.g., -5.2): Indicates a decrease compared to the previous month
+- **Null values**: No data available for the previous month (first month of operation)
+
+### Calculation Formula
+
+```
+Variation % = ((Current Month - Previous Month) / Previous Month) × 100
+```
+
+---
+
+## Use Cases
+
+### Monthly Performance Dashboard
+Use `/dashboard/mes-actual` to display:
+- Current month production totals
+- Month-over-month performance indicators
+- Cost trends and efficiency metrics
+
+### Production Trend Charts
+Use `/dashboard/grafico` to generate:
+- Line charts showing production over time
+- Cost analysis graphs
+- Waste trend visualization
+- Comparative analysis between product categories
+
+---
+
+## Error Responses
+
+### 400 Bad Request
+- Missing required query parameters (producto or metrica)
+- Invalid product category (must be "leches" or "quesos")
+- Invalid metric (must be "cantidad", "mermas", or "costos")
+- User has no registered establishment
+
+### 401 Unauthorized
+- Missing or invalid authentication token
+
+### 500 Internal Server Error
+- Unexpected server error
+- Database calculation errors

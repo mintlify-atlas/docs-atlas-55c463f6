@@ -1,0 +1,573 @@
+---
+title: 'Batches Endpoints'
+description: 'Complete API reference for production batch management'
+---
+
+## Overview
+
+The Batches API (Lotes) manages production batches for dairy products. It allows creation, editing, listing, and tracking of production batches with associated costs and waste.
+
+## Base URL
+
+```
+/lote
+```
+
+**Authentication Required:** All endpoints require authentication via cookie-based JWT token.
+
+---
+
+## Create Batch
+
+<CodeGroup>
+```bash POST /lote/registrar
+curl -X POST https://api.tambo360.com/lote/registrar \
+  -H "Content-Type: application/json" \
+  -H "Cookie: token=<jwt_token>" \
+  -d '{
+    "idProducto": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+    "cantidad": 100,
+    "fechaProduccion": "08/03/2026"
+  }'
+```
+</CodeGroup>
+
+Creates a new production batch for a specific product.
+
+### Request Body
+
+<ParamField body="idProducto" type="string" required>
+  UUID of the product. Must be a valid product from the products catalog.
+</ParamField>
+
+<ParamField body="cantidad" type="number" required>
+  Production quantity. Must be a positive number greater than 0.
+</ParamField>
+
+<ParamField body="fechaProduccion" type="string" required>
+  Production date in dd/mm/yyyy format. Must be between today and 7 days in the past.
+  
+  Example: "08/03/2026"
+</ParamField>
+
+<ParamField body="estado" type="boolean" optional>
+  Batch status. Defaults to false (in progress).
+</ParamField>
+
+### Response
+
+<ResponseField name="statusCode" type="integer">
+  HTTP status code (201 for success)
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  "Lote creado correctamente"
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  Created batch object:
+  <ResponseField name="idLote" type="string">
+    UUID of the batch
+  </ResponseField>
+  <ResponseField name="idProducto" type="string">
+    UUID of the product
+  </ResponseField>
+  <ResponseField name="cantidad" type="number">
+    Production quantity
+  </ResponseField>
+  <ResponseField name="unidad" type="string">
+    Unit of measurement (e.g., "kg")
+  </ResponseField>
+  <ResponseField name="fechaProduccion" type="string">
+    Production date in ISO 8601 format
+  </ResponseField>
+  <ResponseField name="estado" type="boolean">
+    Completion status (false = in progress, true = completed)
+  </ResponseField>
+  <ResponseField name="numeroLote" type="integer">
+    Sequential batch number
+  </ResponseField>
+  <ResponseField name="producto" type="object">
+    Product information:
+    <ResponseField name="nombre" type="string">
+      Product name
+    </ResponseField>
+    <ResponseField name="categoria" type="string">
+      Product category ("quesos" or "leches")
+    </ResponseField>
+  </ResponseField>
+</ResponseField>
+
+<ResponseExample>
+```json 201 Success
+{
+  "statusCode": 201,
+  "message": "Lote creado correctamente",
+  "data": {
+    "idLote": "b2c3d4e5-6789-01ab-cdef-234567890abc",
+    "idProducto": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+    "cantidad": 100,
+    "unidad": "kg",
+    "fechaProduccion": "2026-03-08T14:30:00.000Z",
+    "estado": false,
+    "numeroLote": 1,
+    "producto": {
+      "nombre": "Queso Cremoso",
+      "categoria": "quesos"
+    }
+  },
+  "success": true
+}
+```
+
+```json 400 Validation Error
+{
+  "statusCode": 400,
+  "message": "La cantidad debe ser mayor a 0, Formato inválido, usar dd/mm/aaaa",
+  "data": null,
+  "success": false
+}
+```
+
+```json 400 No Establishment
+{
+  "statusCode": 400,
+  "message": "El usuario no tiene un establecimiento registrado",
+  "data": null,
+  "success": false
+}
+```
+
+```json 401 Unauthorized
+{
+  "statusCode": 401,
+  "message": "Usuario no autenticado",
+  "data": null,
+  "success": false
+}
+```
+</ResponseExample>
+
+---
+
+## List Batches
+
+<CodeGroup>
+```bash GET /lote/listar
+curl -X GET "https://api.tambo360.com/lote/listar?nombre=Queso&orden=desc&pagina=1" \
+  -H "Cookie: token=<jwt_token>"
+```
+</CodeGroup>
+
+Retrieves all production batches for the authenticated user's establishment with optional filtering and pagination.
+
+### Query Parameters
+
+<ParamField query="nombre" type="string" optional>
+  Filter by product name. Minimum 1 character.
+</ParamField>
+
+<ParamField query="numeroLote" type="string" optional>
+  Filter by batch number. Must be a numeric string.
+  
+  Example: "15"
+</ParamField>
+
+<ParamField query="fecha" type="string" optional>
+  Filter by production date in dd/mm/yyyy format.
+  
+  Example: "08/03/2026"
+</ParamField>
+
+<ParamField query="orden" type="string" optional>
+  Sort order by production date. Valid values: "asc" or "desc".
+</ParamField>
+
+<ParamField query="pagina" type="string" optional>
+  Page number for pagination. Must be greater than 0. Defaults to 1.
+</ParamField>
+
+### Response
+
+<ResponseField name="statusCode" type="integer">
+  HTTP status code (200 for success)
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  "Lotes listados correctamente"
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  Paginated batch list:
+  <ResponseField name="pagina" type="integer">
+    Current page number
+  </ResponseField>
+  <ResponseField name="totalPaginas" type="integer">
+    Total number of pages
+  </ResponseField>
+  <ResponseField name="totalLotes" type="integer">
+    Total number of batches matching filters
+  </ResponseField>
+  <ResponseField name="lotes" type="array">
+    Array of batch objects, each containing:
+    <ResponseField name="idLote" type="string">
+      Batch UUID
+    </ResponseField>
+    <ResponseField name="idProducto" type="string">
+      Product UUID
+    </ResponseField>
+    <ResponseField name="cantidad" type="number">
+      Production quantity
+    </ResponseField>
+    <ResponseField name="unidad" type="string">
+      Unit of measurement
+    </ResponseField>
+    <ResponseField name="fechaProduccion" type="string">
+      Production date (ISO 8601)
+    </ResponseField>
+    <ResponseField name="estado" type="boolean">
+      Completion status
+    </ResponseField>
+    <ResponseField name="numeroLote" type="integer">
+      Batch number
+    </ResponseField>
+    <ResponseField name="producto" type="object">
+      Product details (nombre, categoria)
+    </ResponseField>
+    <ResponseField name="mermas" type="array">
+      Associated waste records
+    </ResponseField>
+    <ResponseField name="costosDirectos" type="array">
+      Associated direct costs
+    </ResponseField>
+  </ResponseField>
+</ResponseField>
+
+<ResponseExample>
+```json 200 Success
+{
+  "statusCode": 200,
+  "message": "Lotes listados correctamente",
+  "data": {
+    "pagina": 1,
+    "totalPaginas": 2,
+    "totalLotes": 30,
+    "lotes": [
+      {
+        "idLote": "b2c3d4e5-6789-01ab-cdef-234567890abc",
+        "idProducto": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+        "cantidad": 100,
+        "unidad": "kg",
+        "fechaProduccion": "2026-03-08T14:30:00.000Z",
+        "estado": false,
+        "numeroLote": 1,
+        "producto": {
+          "nombre": "Queso Cremoso",
+          "categoria": "quesos"
+        },
+        "mermas": [],
+        "costosDirectos": []
+      }
+    ]
+  },
+  "success": true
+}
+```
+
+```json 400 No Establishment
+{
+  "statusCode": 400,
+  "message": "El usuario no tiene un establecimiento registrado",
+  "data": null,
+  "success": false
+}
+```
+</ResponseExample>
+
+---
+
+## Get Batch by ID
+
+<CodeGroup>
+```bash GET /lote/buscar-lote/{idLote}
+curl -X GET https://api.tambo360.com/lote/buscar-lote/b2c3d4e5-6789-01ab-cdef-234567890abc \
+  -H "Cookie: token=<jwt_token>"
+```
+</CodeGroup>
+
+Retrieves detailed information about a specific batch.
+
+### Path Parameters
+
+<ParamField path="idLote" type="string" required>
+  UUID of the batch to retrieve
+</ParamField>
+
+### Response
+
+<ResponseExample>
+```json 200 Success
+{
+  "statusCode": 200,
+  "message": "Lote obtenido correctamente",
+  "data": {
+    "idLote": "b2c3d4e5-6789-01ab-cdef-234567890abc",
+    "idProducto": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+    "cantidad": 100,
+    "unidad": "kg",
+    "fechaProduccion": "2026-03-08T14:30:00.000Z",
+    "estado": false,
+    "numeroLote": 1,
+    "producto": {
+      "nombre": "Queso Cremoso",
+      "categoria": "quesos"
+    },
+    "mermas": [],
+    "costosDirectos": []
+  },
+  "success": true
+}
+```
+
+```json 400 Invalid ID
+{
+  "statusCode": 400,
+  "message": "Id de lote inválido",
+  "success": false
+}
+```
+
+```json 404 Not Found
+{
+  "statusCode": 404,
+  "message": "Lote no encontrado",
+  "success": false
+}
+```
+</ResponseExample>
+
+---
+
+## Update Batch
+
+<CodeGroup>
+```bash PUT /lote/actualizar/{idLote}
+curl -X PUT https://api.tambo360.com/lote/actualizar/b2c3d4e5-6789-01ab-cdef-234567890abc \
+  -H "Content-Type: application/json" \
+  -H "Cookie: token=<jwt_token>" \
+  -d '{
+    "cantidad": 150,
+    "fechaProduccion": "07/03/2026"
+  }'
+```
+</CodeGroup>
+
+Updates an existing production batch. Only batches without associated costs or waste can be edited.
+
+### Path Parameters
+
+<ParamField path="idLote" type="string" required>
+  UUID of the batch to update
+</ParamField>
+
+### Request Body
+
+All fields are optional. Only include fields you want to update.
+
+<ParamField body="idProducto" type="string" optional>
+  New product UUID
+</ParamField>
+
+<ParamField body="cantidad" type="number" optional>
+  New quantity (must be positive)
+</ParamField>
+
+<ParamField body="fechaProduccion" type="string" optional>
+  New production date in dd/mm/yyyy format
+</ParamField>
+
+### Response
+
+<ResponseExample>
+```json 200 Success
+{
+  "statusCode": 200,
+  "message": "Lote actualizado correctamente",
+  "data": {
+    "idLote": "b2c3d4e5-6789-01ab-cdef-234567890abc",
+    "idProducto": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+    "cantidad": 150,
+    "unidad": "kg",
+    "fechaProduccion": "2026-03-07T14:30:00.000Z",
+    "estado": false,
+    "numeroLote": 1,
+    "producto": {
+      "nombre": "Queso Cremoso",
+      "categoria": "quesos"
+    }
+  },
+  "success": true
+}
+```
+
+```json 400 Cannot Edit
+{
+  "statusCode": 400,
+  "message": "No se puede editar un lote con información asociada (costos o mermas)",
+  "success": false
+}
+```
+</ResponseExample>
+
+---
+
+## Complete Batch
+
+<CodeGroup>
+```bash POST /lote/completar/{idLote}
+curl -X POST https://api.tambo360.com/lote/completar/b2c3d4e5-6789-01ab-cdef-234567890abc \
+  -H "Cookie: token=<jwt_token>"
+```
+</CodeGroup>
+
+Marks a batch as completed, preventing further modifications.
+
+### Path Parameters
+
+<ParamField path="idLote" type="string" required>
+  UUID of the batch to complete
+</ParamField>
+
+### Response
+
+<ResponseExample>
+```json 200 Success
+{
+  "statusCode": 200,
+  "message": "Lote completado correctamente",
+  "data": {
+    "idLote": "b2c3d4e5-6789-01ab-cdef-234567890abc",
+    "estado": true
+  },
+  "success": true
+}
+```
+
+```json 400 Already Completed
+{
+  "statusCode": 400,
+  "message": "El lote ya está completado",
+  "success": false
+}
+```
+</ResponseExample>
+
+---
+
+## Get Today's Production
+
+<CodeGroup>
+```bash GET /lote/produccion-hoy
+curl -X GET https://api.tambo360.com/lote/produccion-hoy \
+  -H "Cookie: token=<jwt_token>"
+```
+</CodeGroup>
+
+Retrieves all batches produced today for the authenticated user's establishment.
+
+### Response
+
+<ResponseExample>
+```json 200 Success
+{
+  "statusCode": 200,
+  "message": "Producción del día",
+  "data": [
+    {
+      "idLote": "b2c3d4e5-6789-01ab-cdef-234567890abc",
+      "idProducto": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+      "cantidad": 100,
+      "unidad": "kg",
+      "fechaProduccion": "2026-03-08T14:30:00.000Z",
+      "estado": false,
+      "numeroLote": 1,
+      "producto": {
+        "nombre": "Queso Cremoso",
+        "categoria": "quesos"
+      }
+    }
+  ],
+  "success": true
+}
+```
+
+```json 404 No Production
+{
+  "statusCode": 404,
+  "message": "No hay producción registrada para el día de hoy",
+  "success": false
+}
+```
+</ResponseExample>
+
+---
+
+## Delete Batch
+
+<CodeGroup>
+```bash DELETE /lote/eliminar/{idLote}
+curl -X DELETE https://api.tambo360.com/lote/eliminar/b2c3d4e5-6789-01ab-cdef-234567890abc \
+  -H "Cookie: token=<jwt_token>"
+```
+</CodeGroup>
+
+Deletes a production batch. Only batches without associated costs or waste can be deleted.
+
+### Path Parameters
+
+<ParamField path="idLote" type="string" required>
+  UUID of the batch to delete
+</ParamField>
+
+### Response
+
+<ResponseExample>
+```json 200 Success
+{
+  "statusCode": 200,
+  "message": "Lote eliminado correctamente",
+  "data": null,
+  "success": true
+}
+```
+
+```json 400 Cannot Delete
+{
+  "statusCode": 400,
+  "message": "No se puede eliminar el lote porque tiene información asociada",
+  "success": false
+}
+```
+</ResponseExample>
+
+---
+
+## Error Responses
+
+### 400 Bad Request
+- Invalid input data or validation errors
+- User has no registered establishment
+- Batch has associated data (cannot edit/delete)
+- Batch already completed
+
+### 401 Unauthorized
+- Missing or invalid authentication token
+
+### 403 Forbidden
+- User does not own the requested batch
+
+### 404 Not Found
+- Batch does not exist
+
+### 500 Internal Server Error
+- Unexpected server error

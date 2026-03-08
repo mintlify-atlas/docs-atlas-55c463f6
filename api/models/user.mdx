@@ -1,0 +1,133 @@
+---
+title: 'User'
+description: 'User data model for authentication and establishment management'
+---
+
+## Overview
+
+The User model represents registered users in the Tambo360 platform. Each user can own multiple establishments (dairy farms) and authenticate to access the system.
+
+## TypeScript Definition
+
+```typescript
+interface User {
+  idUsuario: string;
+  correo: string;
+  contrasena: string;
+  nombre: string;
+  verificado: boolean;
+  fechaCreacion: Date;
+  establecimientos?: Establishment[];
+  tokens?: VerificationToken[];
+}
+```
+
+## Fields
+
+<ResponseField name="idUsuario" type="string" required>
+  Unique identifier for the user. Auto-generated UUID.
+  
+  **Database**: Primary key, UUID format
+</ResponseField>
+
+<ResponseField name="correo" type="string" required>
+  User's email address. Must be unique across the system.
+  
+  **Constraints**: Unique
+  
+  **Usage**: Used for authentication and account verification
+</ResponseField>
+
+<ResponseField name="contrasena" type="string" required>
+  User's hashed password.
+  
+  **Security**: Should be hashed using bcrypt or similar before storage
+  
+  **Note**: Never returned in API responses
+</ResponseField>
+
+<ResponseField name="nombre" type="string" required>
+  User's full name or display name.
+  
+  **Constraints**: Maximum 50 characters (VARCHAR(50))
+</ResponseField>
+
+<ResponseField name="verificado" type="boolean" required>
+  Indicates whether the user has verified their email address.
+  
+  **Default**: `false`
+  
+  **Usage**: Restricts access until email verification is completed
+</ResponseField>
+
+<ResponseField name="fechaCreacion" type="datetime" required>
+  Timestamp when the user account was created.
+  
+  **Default**: Current timestamp
+  
+  **Format**: ISO 8601 datetime string
+</ResponseField>
+
+## Relationships
+
+<Expandable title="establecimientos" defaultOpen>
+  <ResponseField name="establecimientos" type="Establishment[]">
+    Array of establishments (dairy farms) owned by this user.
+    
+    **Relation**: One-to-Many
+    
+    **Foreign Key**: `idUsuario` in Establishment model
+    
+    See [Establishment Model](/api/models/establishment) for details.
+  </ResponseField>
+</Expandable>
+
+<Expandable title="tokens">
+  <ResponseField name="tokens" type="VerificationToken[]">
+    Array of verification and password recovery tokens associated with this user.
+    
+    **Relation**: One-to-Many
+    
+    **Foreign Key**: `idUsuario` in VerificarToken model
+    
+    **Usage**: Email verification and password reset flows
+  </ResponseField>
+</Expandable>
+
+## Example Response
+
+```json
+{
+  "idUsuario": "a7b8c9d0-1234-5678-90ab-cdef12345678",
+  "correo": "producer@dairyfarm.com",
+  "nombre": "Juan Pérez",
+  "verificado": true,
+  "fechaCreacion": "2024-01-15T10:30:00.000Z",
+  "establecimientos": [
+    {
+      "idEstablecimiento": "e1f2g3h4-5678-90ab-cdef-1234567890ab",
+      "nombre": "La Esperanza",
+      "localidad": "Rafaela",
+      "provincia": "Santa Fe"
+    }
+  ]
+}
+```
+
+## Usage Notes
+
+### Authentication
+- The `correo` and `contrasena` fields are used for user login
+- Password should be hashed with bcrypt before comparison
+- `verificado` status should be checked before granting full access
+
+### Security Considerations
+- Never expose the `contrasena` field in API responses
+- Always exclude password from SELECT queries when returning user data
+- Implement rate limiting on authentication endpoints
+
+### Email Verification Flow
+1. User registers with `verificado: false`
+2. Verification token is created in `tokens` relation
+3. Email is sent with verification link
+4. Upon verification, `verificado` is set to `true`

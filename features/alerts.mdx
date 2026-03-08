@@ -1,0 +1,469 @@
+---
+title: AI-Powered Alerts
+description: Intelligent production monitoring with machine learning-driven insights
+icon: bell
+---
+
+Tambo360's alert system uses artificial intelligence to analyze production patterns and proactively notify you of anomalies, inefficiencies, and optimization opportunities.
+
+## Overview
+
+The TamboEngine AI service:
+
+- Analyzes completed production batches
+- Identifies unusual patterns in production, waste, and costs
+- Generates actionable alerts with severity levels
+- Learns from historical data to improve accuracy
+- Provides establishment-specific insights
+
+<Card title="AI Service" icon="cpu">
+  The TamboEngine is a separate AI service that communicates with the main backend via REST API. It runs independently at `TAMBO_AI_URL`.
+</Card>
+
+## How Alerts Work
+
+### Analysis Trigger
+
+Alerts are generated when specific conditions are met:
+
+```typescript
+// tamboEngineService.ts:47-64
+static async analizarSiCorresponde(idEstablecimiento: string) {
+  const fechaLimite = new Date();
+  fechaLimite.setDate(fechaLimite.getDate() - 15);
+  
+  // Fetch completed batches from last 15 days
+  const lotes = await prisma.loteProduccion.findMany({
+    where: {
+      idEstablecimiento,
+      estado: true,  // Only completed batches
+      fechaProduccion: { gte: fechaLimite }
+    },
+    include: { producto: true, mermas: true, costosDirectos: true, establecimiento: true }
+  });
+  
+  // Minimum 15 batches required for analysis
+  if (lotes.length < MINIMO_LOTES) return;
+}
+```
+
+<Steps>
+  <Step title="Batch Completion">
+    When a production batch is marked as complete, the system checks if analysis should run.
+  </Step>
+
+  <Step title="Data Collection">
+    If there are 15+ completed batches in the last 15 days, data is collected.
+  </Step>
+
+  <Step title="AI Analysis">
+    Batch data is sent to the TamboEngine AI service for pattern analysis.
+  </Step>
+
+  <Step title="Alert Generation">
+    The AI generates alerts based on detected anomalies and patterns.
+  </Step>
+</Steps>
+
+<Note>
+  The 15-batch minimum ensures the AI has sufficient data for meaningful pattern detection.
+</Note>
+
+## Analysis Payload
+
+The data sent to the AI service includes:
+
+```typescript
+// tamboEngineService.ts:67-89
+const payload = {
+  idEstablecimiento,
+  nombreEstablecimiento: lotes[0].establecimiento?.nombre || idEstablecimiento,
+  periodo: new Date().toLocaleString("es-AR", { month: "long", year: "numeric" }),
+  lotes: lotes.map(l => ({
+    idLote: l.idLote,
+    fechaProduccion: l.fechaProduccion.toISOString().split("T")[0],
+    producto: l.producto.nombre,
+    categoria: l.producto.categoria,
+    cantidad: Number(l.cantidad),
+    unidad: l.unidad,
+    mermas: l.mermas.map(m => ({
+      descripcion: m.observacion || m.tipo,
+      cantidad: Number(m.cantidad),
+      unidad: l.unidad,
+    })),
+    costosDirectos: l.costosDirectos.map(c => ({
+      concepto: c.concepto,
+      monto: Number(c.monto),
+      moneda: "ARS",
+    })),
+  }))
+};
+```
+
+The AI analyzes:
+- Production volumes and trends
+- Waste patterns by type
+- Cost variations
+- Efficiency metrics
+- Cross-batch comparisons
+
+## Retrieving Alerts
+
+### Get All Alerts
+
+Fetch alerts for an establishment:
+
+```typescript
+// Get alerts (alertController.ts:7-21)
+GET /api/alertas/:idEstablecimiento?rango=30
+Authorization: Bearer <jwt-token>
+
+// Query parameters:
+// - rango (optional): number of days to look back (default varies by AI)
+
+// Response
+{
+  "success": true,
+  "message": "Alertas obtenidas correctamente",
+  "data": [
+    {
+      "idAlerta": "alert-uuid",
+      "tipo": "merma_elevada",
+      "severidad": "alta",
+      "titulo": "Mermas elevadas en producción de queso",
+      "descripcion": "Se detectó un incremento del 15% en mermas naturales comparado con el promedio histórico",
+      "idLote": "lote-uuid",
+      "numeroLote": 1247,
+      "visto": false,
+      "fechaCreacion": "2026-03-08T10:30:00.000Z"
+    }
+  ]
+}
+```
+
+### Get Recent Alerts
+
+Fetch the most recent alerts for quick overview:
+
+```typescript
+// Get latest alerts (alertController.ts:23-33)
+GET /api/alertas/:idEstablecimiento/ultimas
+Authorization: Bearer <jwt-token>
+
+// Returns a limited set of the most recent alerts
+```
+
+### Get Unseen Alert Count
+
+Check how many alerts haven't been viewed:
+
+```typescript
+// Get unseen count (alertController.ts:46-56)
+GET /api/alertas/:idEstablecimiento/no-vistas
+Authorization: Bearer <jwt-token>
+
+// Response
+{
+  "success": true,
+  "message": "Conteo de alertas no vistas obtenido correctamente",
+  "data": {
+    "cantidad": 3
+  }
+}
+```
+
+Use this to display notification badges in the UI.
+
+## Marking Alerts as Seen
+
+Once a user reviews an alert, mark it as seen:
+
+```typescript
+// Mark as seen (alertController.ts:35-45)
+PUT /api/alertas/:idAlerta/visto
+Authorization: Bearer <jwt-token>
+
+// No body required
+
+// Response
+{
+  "success": true,
+  "message": "Alerta marcada como vista correctamente",
+  "data": {
+    "idAlerta": "alert-uuid",
+    "visto": true,
+    ...
+  }
+}
+```
+
+<Note>
+  Marking alerts as seen helps track which issues have been acknowledged and addressed.
+</Note>
+
+## Alert Enrichment
+
+Alerts are enriched with batch information for better context:
+
+```typescript
+// tamboEngineService.ts:28-45
+private static async _enriquecerAlertasConNumeroLote(alertas: any[]) {
+  if (!alertas || alertas.length === 0) return [];
+  
+  const idsLotes = alertas.map(a => a.idLote).filter(Boolean);
+  if (idsLotes.length === 0) return alertas;
+  
+  // Fetch batch numbers
+  const lotesDb = await prisma.loteProduccion.findMany({
+    where: { idLote: { in: idsLotes } },
+    select: { idLote: true, numeroLote: true }
+  });
+  
+  const lotesMap = new Map(lotesDb.map(l => [l.idLote, l.numeroLote]));
+  
+  // Add numeroLote to each alert
+  return alertas.map(a => ({
+    ...a,
+    numeroLote: lotesMap.get(a.idLote) || null
+  }));
+}
+```
+
+This allows users to quickly identify which batch an alert relates to.
+
+## Alert Types
+
+The AI can generate various types of alerts:
+
+<CardGroup cols={2}>
+  <Card title="High Waste" icon="trash">
+    Detects when waste exceeds historical averages or industry benchmarks
+  </Card>
+
+  <Card title="Cost Anomalies" icon="dollar-sign">
+    Identifies unusual cost patterns or unexpected expense increases
+  </Card>
+
+  <Card title="Production Efficiency" icon="trending-up">
+    Highlights opportunities to improve yield or reduce processing time
+  </Card>
+
+  <Card title="Pattern Deviations" icon="alert-triangle">
+    Flags when production patterns deviate from established norms
+  </Card>
+</CardGroup>
+
+## Severity Levels
+
+Alerts are typically categorized by severity:
+
+<Tabs>
+  <Tab title="Alta (High)">
+    **Immediate attention required**
+    
+    - Significant production issues
+    - Major cost overruns
+    - Critical waste levels
+    - Urgent intervention needed
+  </Tab>
+  <Tab title="Media (Medium)">
+    **Review recommended**
+    
+    - Moderate inefficiencies
+    - Trending issues
+    - Optimization opportunities
+    - Schedule investigation
+  </Tab>
+  <Tab title="Baja (Low)">
+    **Informational**
+    
+    - Minor variations
+    - General insights
+    - Best practice suggestions
+    - Review when convenient
+  </Tab>
+</Tabs>
+
+## Dashboard Integration
+
+Alerts are displayed in the dashboard sidebar:
+
+```typescript
+// Dashboard.tsx:114
+<aside className="w-full lg:w-80 shrink-0">
+  <AlertsSection />
+</aside>
+```
+
+The AlertsSection component:
+- Fetches alerts for the current establishment
+- Displays unseen alerts prominently
+- Allows marking alerts as seen
+- Links to related batches for investigation
+
+## Error Handling
+
+The system gracefully handles AI service issues:
+
+```typescript
+// tamboEngineService.ts:8-26
+private static async fetchWithTimeout(url: string, options: RequestInit = {}, timeout = 15000) {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), timeout);
+  
+  try {
+    const response = await fetch(url, {
+      ...options,
+      signal: controller.signal
+    });
+    clearTimeout(id);
+    return response;
+  } catch (error: any) {
+    clearTimeout(id);
+    if (error.name === 'AbortError') {
+      throw new AppError("Timeout: La IA tardó demasiado en responder", 504);
+    }
+    throw new AppError("Error de red: No se pudo conectar con la IA", 503);
+  }
+}
+```
+
+<Warning>
+  If the AI service is unavailable, the main application continues to function. Alerts simply won't be generated until the service recovers.
+</Warning>
+
+### Fallback Behavior
+
+```typescript
+// tamboEngineService.ts:109-130
+static async getAlertas(idEstablecimiento: string, rangoDias?: number) {
+  try {
+    const response = await this.fetchWithTimeout(url, {}, 15000);
+    
+    if (!response.ok) {
+      if (response.status === 404) return []; // No alerts yet
+      throw new AppError(`Error interno en la IA (Status: ${response.status})`, response.status);
+    }
+    
+    const alertas = await response.json();
+    return await this._enriquecerAlertasConNumeroLote(alertas);
+  } catch (error: any) {
+    console.error("[TamboEngine] Error consultando alertas:", error);
+    if (error instanceof AppError) throw error;
+    throw new AppError("El servicio de Inteligencia Artificial devolvió una respuesta inesperada.", 502);
+  }
+}
+```
+
+Returns empty array instead of crashing when:
+- AI service hasn't generated alerts yet (404)
+- Service is temporarily unavailable
+
+## Use Cases
+
+<Accordion title="Waste Spike Investigation">
+  **Scenario**: Alert for elevated waste
+
+  1. Alert appears in dashboard: "Mermas elevadas - Lote #1247"
+  2. User clicks alert to view details
+  3. System shows batch information and waste breakdown
+  4. User investigates:
+     - Reviews waste type (Natural, Technical, etc.)
+     - Checks observations for clues
+     - Compares with similar batches
+  5. User identifies root cause (e.g., equipment issue)
+  6. User marks alert as seen after addressing
+</Accordion>
+
+<Accordion title="Cost Optimization">
+  **Scenario**: Alert for cost anomaly
+
+  1. Alert: "Costos 20% sobre promedio - Queso Cheddar"
+  2. User reviews cost breakdown for flagged batch
+  3. Identifies raw milk cost spike
+  4. Investigates supplier pricing
+  5. Negotiates better rates or switches supplier
+  6. Marks alert as seen
+</Accordion>
+
+<Accordion title="Efficiency Improvement">
+  **Scenario**: Alert for production inefficiency
+
+  1. Alert: "Rendimiento bajo - considerar ajustes de proceso"
+  2. User compares flagged batch with high-performing batches
+  3. Identifies process variation
+  4. Implements standardized procedures
+  5. Monitors improvement in subsequent batches
+  6. Marks alert as seen
+</Accordion>
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Complete Batches Promptly" icon="check">
+    Mark batches complete as soon as production finishes to ensure timely AI analysis
+  </Card>
+
+  <Card title="Review Daily" icon="calendar">
+    Check the alerts section daily to stay on top of issues
+  </Card>
+
+  <Card title="Investigate Thoroughly" icon="search">
+    Don't just dismiss alerts—investigate root causes
+  </Card>
+
+  <Card title="Track Resolution" icon="clipboard-check">
+    Mark alerts as seen only after addressing the underlying issue
+  </Card>
+</CardGroup>
+
+## System Requirements
+
+<Note>
+  **Minimum Data Requirements**:
+  - At least 15 completed batches
+  - Batches must be from the last 15 days
+  - Batches must include waste and cost data
+  - All batches must have `estado: true`
+</Note>
+
+## Performance Considerations
+
+<CardGroup cols={2}>
+  <Card title="Background Processing" icon="clock">
+    AI analysis runs in background; doesn't block batch completion
+  </Card>
+
+  <Card title="Timeout Protection" icon="shield">
+    15-second timeout prevents indefinite waiting on AI service
+  </Card>
+
+  <Card title="Graceful Degradation" icon="trending-down">
+    System remains functional even if AI service is down
+  </Card>
+
+  <Card title="Efficient Queries" icon="zap">
+    Alert enrichment batches database queries for performance
+  </Card>
+</CardGroup>
+
+## API Reference
+
+| Endpoint | Method | Purpose |
+|----------|--------|----------|
+| `/api/alertas/:idEstablecimiento` | GET | Get all alerts for establishment |
+| `/api/alertas/:idEstablecimiento/ultimas` | GET | Get recent alerts |
+| `/api/alertas/:idEstablecimiento/no-vistas` | GET | Get count of unseen alerts |
+| `/api/alertas/:idAlerta/visto` | PUT | Mark alert as seen |
+
+## AI Service Endpoints
+
+The TamboEngine AI service exposes:
+
+| Endpoint | Method | Purpose |
+|----------|--------|----------|
+| `/api/v1/tambo/analyze` | POST | Trigger production analysis |
+| `/api/v1/tambo/alertas/:idEstablecimiento` | GET | Fetch alerts |
+| `/api/v1/tambo/alertas/:idEstablecimiento/ultimas` | GET | Get recent alerts |
+| `/api/v1/tambo/alertas/:idAlerta/visto` | PUT | Mark as seen |
+| `/api/v1/tambo/alertas/:idEstablecimiento/no-vistas` | GET | Get unseen count |

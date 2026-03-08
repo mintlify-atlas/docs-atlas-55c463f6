@@ -1,0 +1,531 @@
+---
+title: 'Authentication Endpoints'
+description: 'Complete reference for user authentication and account management endpoints'
+---
+
+## Overview
+
+The Authentication API provides endpoints for user registration, login, email verification, password recovery, and session management. All endpoints use HTTP-only cookies for secure token storage.
+
+## Base URL
+
+```
+/auth
+```
+
+---
+
+## Create Account
+
+<CodeGroup>
+```bash POST /auth/crear-cuenta
+curl -X POST https://api.tambo360.com/auth/crear-cuenta \
+  -H "Content-Type: application/json" \
+  -d '{
+    "nombre": "Juan Perez",
+    "correo": "juan.perez@example.com",
+    "contraseña": "!Password123"
+  }'
+```
+</CodeGroup>
+
+Creates a new user account and sends a verification email.
+
+### Request Body
+
+<ParamField body="nombre" type="string" required>
+  User's full name. Must be between 5 and 50 characters.
+</ParamField>
+
+<ParamField body="correo" type="string" required>
+  Valid email address. Must be between 5 and 50 characters.
+</ParamField>
+
+<ParamField body="contraseña" type="string" required>
+  Password with the following requirements:
+  - Minimum 8 characters, maximum 50
+  - At least one uppercase letter
+  - At least one lowercase letter
+  - At least one number
+  - At least one special character (@$!%*?&)
+</ParamField>
+
+### Response
+
+<ResponseField name="statusCode" type="integer">
+  HTTP status code (201 for success)
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  Success or error message
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  User object containing:
+  <ResponseField name="idUsuario" type="string">
+    UUID of the created user
+  </ResponseField>
+  <ResponseField name="nombre" type="string">
+    User's name
+  </ResponseField>
+  <ResponseField name="correo" type="string">
+    User's email
+  </ResponseField>
+  <ResponseField name="verificado" type="boolean">
+    Email verification status (false on creation)
+  </ResponseField>
+  <ResponseField name="fechaCreacion" type="string">
+    ISO 8601 timestamp of account creation
+  </ResponseField>
+</ResponseField>
+
+<ResponseField name="success" type="boolean">
+  Indicates if the request was successful
+</ResponseField>
+
+<ResponseExample>
+```json 201 Success
+{
+  "statusCode": 201,
+  "message": "Usuario registrado exitosamente",
+  "data": {
+    "idUsuario": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+    "nombre": "Juan Perez",
+    "correo": "juan.perez@example.com",
+    "verificado": false,
+    "fechaCreacion": "2026-03-08T10:30:00.000Z"
+  },
+  "success": true
+}
+```
+
+```json 400 Validation Error
+{
+  "statusCode": 400,
+  "message": [
+    "La contraseña debe tener al menos 8 caracteres",
+    "La contraseña debe contener al menos una letra mayúscula"
+  ],
+  "success": false
+}
+```
+</ResponseExample>
+
+---
+
+## Login
+
+<CodeGroup>
+```bash POST /auth/iniciar-sesion
+curl -X POST https://api.tambo360.com/auth/iniciar-sesion \
+  -H "Content-Type: application/json" \
+  -d '{
+    "correo": "juan.perez@example.com",
+    "contraseña": "!Password123"
+  }'
+```
+</CodeGroup>
+
+Authenticates a user and returns a JWT token in an HTTP-only cookie.
+
+### Request Body
+
+<ParamField body="correo" type="string" required>
+  User's email address
+</ParamField>
+
+<ParamField body="contraseña" type="string" required>
+  User's password
+</ParamField>
+
+### Response
+
+<ResponseField name="statusCode" type="integer">
+  HTTP status code (200 for success)
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  "Inicio de sesión exitoso"
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  User and token data:
+  <ResponseField name="user" type="object">
+    <ResponseField name="idUsuario" type="string">
+      User's UUID
+    </ResponseField>
+    <ResponseField name="nombre" type="string">
+      User's name
+    </ResponseField>
+    <ResponseField name="correo" type="string">
+      User's email
+    </ResponseField>
+    <ResponseField name="verificado" type="boolean">
+      Email verification status
+    </ResponseField>
+    <ResponseField name="fechaCreacion" type="string">
+      Account creation timestamp
+    </ResponseField>
+    <ResponseField name="establecimientos" type="array">
+      Array of user's establishments
+    </ResponseField>
+  </ResponseField>
+  <ResponseField name="token" type="string">
+    JWT token (also set as HTTP-only cookie)
+  </ResponseField>
+</ResponseField>
+
+<ResponseExample>
+```json 200 Success
+{
+  "statusCode": 200,
+  "message": "Inicio de sesión exitoso",
+  "data": {
+    "user": {
+      "idUsuario": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+      "nombre": "Juan Perez",
+      "correo": "juan.perez@example.com",
+      "verificado": true,
+      "fechaCreacion": "2026-03-08T10:30:00.000Z",
+      "establecimientos": []
+    },
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+  },
+  "success": true
+}
+```
+
+```json 400 Invalid Credentials
+{
+  "statusCode": 400,
+  "message": "Email y contraseña son obligatorios",
+  "success": false
+}
+```
+</ResponseExample>
+
+---
+
+## Verify Email
+
+<CodeGroup>
+```bash POST /auth/verificar-email
+curl -X POST https://api.tambo360.com/auth/verificar-email \
+  -H "Content-Type: application/json" \
+  -d '{
+    "token": "b28a6254dd3cadca4e7f2c236ee3a412575af5d19fe1e982f5760a072635bc6f"
+  }'
+```
+</CodeGroup>
+
+Verifies a user's email using the token sent to their email address.
+
+### Request Body
+
+<ParamField body="token" type="string" required>
+  Verification token received via email
+</ParamField>
+
+### Response
+
+<ResponseExample>
+```json 200 Success
+{
+  "statusCode": 200,
+  "message": "Email verificado exitosamente",
+  "data": {
+    "user": {
+      "idUsuario": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+      "nombre": "Juan Perez",
+      "correo": "juan.perez@example.com",
+      "verificado": true,
+      "fechaCreacion": "2026-03-08T10:30:00.000Z",
+      "establecimientos": []
+    }
+  },
+  "success": true
+}
+```
+
+```json 400 Invalid Token
+{
+  "statusCode": 400,
+  "message": "Token de verificación inválido o expirado",
+  "success": false
+}
+```
+</ResponseExample>
+
+---
+
+## Resend Verification Email
+
+<CodeGroup>
+```bash POST /auth/reenviar-verificacion
+curl -X POST https://api.tambo360.com/auth/reenviar-verificacion \
+  -H "Content-Type: application/json" \
+  -d '{
+    "correo": "juan.perez@example.com"
+  }'
+```
+</CodeGroup>
+
+Resends the email verification link to the user's email.
+
+### Request Body
+
+<ParamField body="correo" type="string" required>
+  User's email address
+</ParamField>
+
+### Response
+
+<ResponseExample>
+```json 200 Success
+{
+  "statusCode": 200,
+  "message": "Correo de verificación reenviado exitosamente",
+  "data": null,
+  "success": true
+}
+```
+</ResponseExample>
+
+---
+
+## Forgot Password
+
+<CodeGroup>
+```bash POST /auth/contrasena-olvidada
+curl -X POST https://api.tambo360.com/auth/contrasena-olvidada \
+  -H "Content-Type: application/json" \
+  -d '{
+    "correo": "juan.perez@example.com"
+  }'
+```
+</CodeGroup>
+
+Initiates the password reset process by sending a reset token to the user's email.
+
+### Request Body
+
+<ParamField body="correo" type="string" required>
+  User's email address
+</ParamField>
+
+### Response
+
+<ResponseExample>
+```json 200 Success
+{
+  "statusCode": 200,
+  "message": "Instrucciones para restablecer la contraseña enviadas al correo",
+  "data": null,
+  "success": true
+}
+```
+</ResponseExample>
+
+---
+
+## Verify Reset Password Token
+
+<CodeGroup>
+```bash POST /auth/verificar-restablecer-contrasena
+curl -X POST https://api.tambo360.com/auth/verificar-restablecer-contrasena \
+  -H "Content-Type: application/json" \
+  -d '{
+    "token": "b28a6254dd3cadca4e7f2c236ee3a412575af5d19fe1e982f5760a072635bc6f"
+  }'
+```
+</CodeGroup>
+
+Validates a password reset token before allowing the user to set a new password.
+
+### Request Body
+
+<ParamField body="token" type="string" required>
+  Password reset token received via email
+</ParamField>
+
+### Response
+
+<ResponseExample>
+```json 200 Success
+{
+  "statusCode": 200,
+  "message": "Token de restablecimiento válido",
+  "data": null,
+  "success": true
+}
+```
+
+```json 400 Invalid Token
+{
+  "statusCode": 400,
+  "message": "Token de restablecimiento inválido o expirado",
+  "success": false
+}
+```
+</ResponseExample>
+
+---
+
+## Reset Password
+
+<CodeGroup>
+```bash POST /auth/restablecer-contrasena
+curl -X POST https://api.tambo360.com/auth/restablecer-contrasena \
+  -H "Content-Type: application/json" \
+  -d '{
+    "token": "b28a6254dd3cadca4e7f2c236ee3a412575af5d19fe1e982f5760a072635bc6f",
+    "nuevaContraseña": "!NewPassword456"
+  }'
+```
+</CodeGroup>
+
+Sets a new password using a valid reset token.
+
+### Request Body
+
+<ParamField body="token" type="string" required>
+  Password reset token
+</ParamField>
+
+<ParamField body="nuevaContraseña" type="string" required>
+  New password meeting all password requirements (see Create Account)
+</ParamField>
+
+### Response
+
+<ResponseExample>
+```json 200 Success
+{
+  "statusCode": 200,
+  "message": "Contraseña restablecida exitosamente",
+  "data": null,
+  "success": true
+}
+```
+
+```json 400 Validation Error
+{
+  "statusCode": 400,
+  "message": [
+    "La contraseña debe contener al menos un carácter especial"
+  ],
+  "success": false
+}
+```
+</ResponseExample>
+
+---
+
+## Get Current User
+
+<CodeGroup>
+```bash GET /auth/me
+curl -X GET https://api.tambo360.com/auth/me \
+  -H "Cookie: token=<jwt_token>"
+```
+</CodeGroup>
+
+Retrieves the authenticated user's profile information.
+
+**Authentication Required:** Yes (Cookie-based JWT)
+
+### Response
+
+<ResponseExample>
+```json 200 Success
+{
+  "statusCode": 200,
+  "message": "Usuario obtenido exitosamente",
+  "data": {
+    "idUsuario": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+    "nombre": "Juan Perez",
+    "correo": "juan.perez@example.com",
+    "verificado": true,
+    "fechaCreacion": "2026-03-08T10:30:00.000Z",
+    "establecimientos": [
+      {
+        "idEstablecimiento": "c2b8e8a2-4f92-4f3f-b0c5-1a2b3c4d5e6f",
+        "nombre": "Establecimiento Norte",
+        "localidad": "Rafaela",
+        "provincia": "Santa Fe"
+      }
+    ]
+  },
+  "success": true
+}
+```
+
+```json 401 Unauthorized
+{
+  "statusCode": 401,
+  "message": "No autenticado",
+  "success": false
+}
+```
+
+```json 404 Not Found
+{
+  "statusCode": 404,
+  "message": "Usuario no encontrado",
+  "success": false
+}
+```
+</ResponseExample>
+
+---
+
+## Logout
+
+<CodeGroup>
+```bash POST /auth/logout
+curl -X POST https://api.tambo360.com/auth/logout \
+  -H "Cookie: token=<jwt_token>"
+```
+</CodeGroup>
+
+Clears the authentication cookie and ends the user's session.
+
+**Authentication Required:** Yes (Cookie-based JWT)
+
+### Response
+
+<ResponseExample>
+```json 200 Success
+{
+  "statusCode": 200,
+  "message": "Sesión cerrada correctamente",
+  "success": true
+}
+```
+
+```json 401 Unauthorized
+{
+  "statusCode": 401,
+  "message": "Usuario no autenticado",
+  "success": false
+}
+```
+</ResponseExample>
+
+---
+
+## Error Responses
+
+All endpoints may return the following error responses:
+
+### 400 Bad Request
+Invalid input data or validation errors
+
+### 401 Unauthorized
+Missing or invalid authentication token
+
+### 404 Not Found
+Requested resource does not exist
+
+### 500 Internal Server Error
+Unexpected server error

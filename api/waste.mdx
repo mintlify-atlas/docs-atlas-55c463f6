@@ -1,0 +1,368 @@
+---
+title: 'Waste Endpoints'
+description: 'API reference for managing production waste (mermas)'
+---
+
+## Overview
+
+The Waste API (Mermas) manages production waste records associated with batches. It tracks different types of waste that occur during the dairy production process.
+
+## Base URL
+
+```
+/mermas
+```
+
+**Authentication Required:** Varies by endpoint (see individual endpoints)
+
+---
+
+## Get Waste Types
+
+<CodeGroup>
+```bash GET /mermas/tipos
+curl -X GET https://api.tambo360.com/mermas/tipos
+```
+</CodeGroup>
+
+Retrieves the available waste types that can be registered in the system.
+
+**Authentication Required:** No
+
+### Response
+
+<ResponseField name="data" type="array">
+  Array of waste type strings:
+  - **Natural**: Natural waste occurring during production processes
+  - **Tecnica**: Technical waste due to equipment or process issues
+  - **Administrativa**: Administrative waste from handling or documentation errors
+  - **Danio**: Waste from damaged products
+</ResponseField>
+
+<ResponseExample>
+```json 200 Success
+[
+  "Natural",
+  "Tecnica",
+  "Administrativa",
+  "Danio"
+]
+```
+</ResponseExample>
+
+---
+
+## Create Waste Record
+
+<CodeGroup>
+```bash POST /mermas
+curl -X POST https://api.tambo360.com/mermas \
+  -H "Content-Type: application/json" \
+  -d '{
+    "idLote": "b2c3d4e5-6789-01ab-cdef-234567890abc",
+    "tipo": "Natural",
+    "cantidad": 20,
+    "observacion": "Pérdida durante el transporte"
+  }'
+```
+</CodeGroup>
+
+Registers a new waste record for a production batch.
+
+### Request Body
+
+<ParamField body="idLote" type="string" required>
+  UUID of the batch this waste is associated with
+</ParamField>
+
+<ParamField body="tipo" type="string" required>
+  Type of waste. Must be one of:
+  - "Natural"
+  - "Tecnica"
+  - "Administrativa"
+  - "Danio"
+</ParamField>
+
+<ParamField body="cantidad" type="number" required>
+  Amount of waste (in the same unit as the batch)
+</ParamField>
+
+<ParamField body="observacion" type="string" optional>
+  Additional notes or observations about the waste
+</ParamField>
+
+### Response
+
+<ResponseField name="idMerma" type="string">
+  UUID of the created waste record
+</ResponseField>
+
+<ResponseField name="idLote" type="string">
+  UUID of the associated batch
+</ResponseField>
+
+<ResponseField name="tipo" type="string">
+  Waste type
+</ResponseField>
+
+<ResponseField name="cantidad" type="number">
+  Waste amount
+</ResponseField>
+
+<ResponseField name="observacion" type="string">
+  Observations (may be null)
+</ResponseField>
+
+<ResponseField name="fechaCreacion" type="string">
+  Timestamp of waste record creation (ISO 8601)
+</ResponseField>
+
+<ResponseExample>
+```json 201 Success
+{
+  "idMerma": "d3e1c8e4-12a3-4bcd-9e0d-123456789abc",
+  "idLote": "b2c3d4e5-6789-01ab-cdef-234567890abc",
+  "tipo": "Natural",
+  "cantidad": 20,
+  "observacion": "Pérdida durante el transporte",
+  "fechaCreacion": "2026-03-08T15:45:00.000Z"
+}
+```
+
+```json 400 Validation Error
+{
+  "message": "Tipo de merma inválido o cantidad debe ser mayor a 0"
+}
+```
+</ResponseExample>
+
+---
+
+## List All Waste Records
+
+<CodeGroup>
+```bash GET /mermas
+curl -X GET https://api.tambo360.com/mermas
+```
+</CodeGroup>
+
+Retrieves all waste records in the system.
+
+### Response
+
+<ResponseField name="data" type="array">
+  Array of waste record objects:
+  <ResponseField name="idMerma" type="string">
+    Waste record UUID
+  </ResponseField>
+  <ResponseField name="tipo" type="string">
+    Waste type
+  </ResponseField>
+  <ResponseField name="observacion" type="string">
+    Observations (nullable)
+  </ResponseField>
+  <ResponseField name="cantidad" type="number">
+    Waste amount
+  </ResponseField>
+  <ResponseField name="fechaCreacion" type="string">
+    Creation timestamp
+  </ResponseField>
+  <ResponseField name="idLote" type="string">
+    Associated batch UUID
+  </ResponseField>
+</ResponseField>
+
+<ResponseExample>
+```json 200 Success
+[
+  {
+    "idMerma": "d3e1c8e4-12a3-4bcd-9e0d-123456789abc",
+    "tipo": "Natural",
+    "observacion": "Pérdida durante el transporte",
+    "cantidad": 20,
+    "fechaCreacion": "2026-03-08T15:45:00.000Z",
+    "idLote": "b2c3d4e5-6789-01ab-cdef-234567890abc"
+  },
+  {
+    "idMerma": "e4f2d9f5-23b4-5cde-0e1d-234567890bcd",
+    "tipo": "Tecnica",
+    "observacion": "Error en proceso de producción",
+    "cantidad": 15,
+    "fechaCreacion": "2026-03-07T10:30:00.000Z",
+    "idLote": "c3d4e5f6-789a-12bc-def0-34567890abcd"
+  }
+]
+```
+</ResponseExample>
+
+---
+
+## Get Waste Record by ID
+
+<CodeGroup>
+```bash GET /mermas/{id}
+curl -X GET https://api.tambo360.com/mermas/d3e1c8e4-12a3-4bcd-9e0d-123456789abc
+```
+</CodeGroup>
+
+Retrieves a specific waste record by its ID.
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  UUID of the waste record
+</ParamField>
+
+### Response
+
+<ResponseExample>
+```json 200 Success
+{
+  "idMerma": "d3e1c8e4-12a3-4bcd-9e0d-123456789abc",
+  "tipo": "Natural",
+  "observacion": "Pérdida durante el transporte",
+  "cantidad": 20,
+  "fechaCreacion": "2026-03-08T15:45:00.000Z",
+  "idLote": "b2c3d4e5-6789-01ab-cdef-234567890abc"
+}
+```
+
+```json 404 Not Found
+{
+  "message": "Merma no encontrada"
+}
+```
+</ResponseExample>
+
+---
+
+## Update Waste Record
+
+<CodeGroup>
+```bash PUT /mermas/{id}
+curl -X PUT https://api.tambo360.com/mermas/d3e1c8e4-12a3-4bcd-9e0d-123456789abc \
+  -H "Content-Type: application/json" \
+  -d '{
+    "tipo": "Tecnica",
+    "cantidad": 25,
+    "observacion": "Error en proceso de producción"
+  }'
+```
+</CodeGroup>
+
+Updates an existing waste record.
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  UUID of the waste record to update
+</ParamField>
+
+### Request Body
+
+All fields are optional. Only include fields you want to update.
+
+<ParamField body="tipo" type="string" optional>
+  New waste type (must be a valid type)
+</ParamField>
+
+<ParamField body="cantidad" type="number" optional>
+  New waste amount
+</ParamField>
+
+<ParamField body="observacion" type="string" optional>
+  Updated observations
+</ParamField>
+
+### Response
+
+<ResponseExample>
+```json 200 Success
+{
+  "idMerma": "d3e1c8e4-12a3-4bcd-9e0d-123456789abc",
+  "tipo": "Tecnica",
+  "observacion": "Error en proceso de producción",
+  "cantidad": 25,
+  "fechaCreacion": "2026-03-08T15:45:00.000Z",
+  "idLote": "b2c3d4e5-6789-01ab-cdef-234567890abc"
+}
+```
+
+```json 400 Validation Error
+{
+  "message": "Datos de actualización inválidos"
+}
+```
+
+```json 404 Not Found
+{
+  "message": "Merma no encontrada"
+}
+```
+</ResponseExample>
+
+---
+
+## Delete Waste Record
+
+<CodeGroup>
+```bash DELETE /mermas/{id}
+curl -X DELETE https://api.tambo360.com/mermas/d3e1c8e4-12a3-4bcd-9e0d-123456789abc
+```
+</CodeGroup>
+
+Deletes a waste record from the system.
+
+### Path Parameters
+
+<ParamField path="id" type="string" required>
+  UUID of the waste record to delete
+</ParamField>
+
+### Response
+
+<ResponseExample>
+```json 200 Success
+{
+  "message": "Merma eliminada correctamente"
+}
+```
+
+```json 404 Not Found
+{
+  "message": "Merma no encontrada"
+}
+```
+</ResponseExample>
+
+---
+
+## Waste Types Reference
+
+### Natural
+Waste that occurs naturally during production processes, such as evaporation, settling, or natural spoilage.
+
+### Tecnica
+Waste caused by technical issues, equipment malfunction, or process errors during production.
+
+### Administrativa
+Waste resulting from administrative errors, mishandling, incorrect documentation, or storage issues.
+
+### Danio
+Waste from physically damaged products that cannot be sold or used.
+
+---
+
+## Error Responses
+
+### 400 Bad Request
+- Invalid waste type
+- Invalid quantity (must be positive)
+- Validation errors
+
+### 404 Not Found
+- Waste record does not exist
+- Associated batch does not exist
+
+### 500 Internal Server Error
+- Unexpected server error

@@ -1,0 +1,297 @@
+---
+title: Frontend Setup
+description: Step-by-step guide to set up the Tambo360 frontend development environment
+---
+
+## Prerequisites
+
+Before setting up the frontend, ensure you have the following installed:
+
+<AccordionGroup>
+  <Accordion title="Node.js 20+">
+    Download and install from [nodejs.org](https://nodejs.org/). Check your version:
+    
+    ```bash
+    node --version  # Should be v20.x.x or higher
+    ```
+  </Accordion>
+  
+  <Accordion title="npm 10+">
+    Comes with Node.js. Verify installation:
+    
+    ```bash
+    npm --version  # Should be 10.x.x or higher
+    ```
+  </Accordion>
+  
+  <Accordion title="Git">
+    Required for version control:
+    
+    ```bash
+    git --version
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Installation
+
+### 1. Clone the Repository
+
+```bash
+git clone <repository-url>
+cd tambo360
+```
+
+### 2. Navigate to Frontend Directory
+
+```bash
+cd apps/frontend
+```
+
+### 3. Install Dependencies
+
+```bash
+npm install
+```
+
+This will install all required packages including:
+
+- React 19 and React DOM
+- TypeScript
+- Vite
+- TanStack Query
+- React Router
+- Tailwind CSS
+- And all other dependencies
+
+<Info>
+  Installation may take 2-3 minutes depending on your internet connection.
+</Info>
+
+### 4. Configure Environment Variables
+
+Create a `.env` file in the frontend root directory:
+
+```bash
+touch .env
+```
+
+Add the following configuration:
+
+```bash .env
+# API Endpoints
+VITE_API_URL=http://localhost:3000/api
+VITE_API_IA_URL=http://localhost:3000/ia
+
+# Optional: Enable development features
+VITE_ENABLE_DEVTOOLS=true
+```
+
+<Warning>
+  Never commit `.env` files to version control. The `.env` file is already included in `.gitignore`.
+</Warning>
+
+### 5. Start Development Server
+
+```bash
+npm run dev
+```
+
+You should see output similar to:
+
+```bash
+  VITE v6.2.0  ready in 385 ms
+
+  ➜  Local:   http://localhost:5173/
+  ➜  Network: http://192.168.1.100:5173/
+  ➜  press h + enter to show help
+```
+
+Open your browser and navigate to `http://localhost:5173`.
+
+## Verify Installation
+
+### Check the Login Page
+
+If everything is set up correctly, you should see the Tambo360 login page with:
+
+- Tambo360 logo
+- Email and password input fields
+- "Iniciar sesión" button
+- Link to register page
+
+### Test Hot Module Replacement
+
+1. Open any `.tsx` file in `src/pages/`
+2. Make a small change (e.g., modify text)
+3. Save the file
+4. The browser should automatically update without a full reload
+
+## Development Scripts
+
+The `package.json` includes several useful scripts:
+
+<CodeGroup>
+
+```bash Development
+# Start dev server with HMR
+npm run dev
+```
+
+```bash Build
+# Create production build
+npm run build
+
+# Preview production build
+npm run preview
+```
+
+```bash Code Quality
+# Run ESLint
+npm run lint
+
+# Format code with Prettier
+npm run format
+
+# Check formatting
+npm run format:check
+```
+
+</CodeGroup>
+
+## Editor Setup
+
+### VS Code (Recommended)
+
+Install these extensions for the best development experience:
+
+<Steps>
+  <Step title="ESLint">
+    Install `dbaeumer.vscode-eslint` for real-time linting
+  </Step>
+  
+  <Step title="Prettier">
+    Install `esbenp.prettier-vscode` for code formatting
+  </Step>
+  
+  <Step title="Tailwind CSS IntelliSense">
+    Install `bradlc.vscode-tailwindcss` for Tailwind class autocomplete
+  </Step>
+  
+  <Step title="TypeScript">
+    Built-in support, no extension needed
+  </Step>
+</Steps>
+
+### VS Code Settings
+
+Create `.vscode/settings.json` in the project root:
+
+```json .vscode/settings.json
+{
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.codeActionsOnSave": {
+    "source.fixAll.eslint": true
+  },
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "tailwindCSS.experimental.classRegex": [
+    ["cva\\(([^)]*)\\)", "[\"'`]([^\"'`]*).*?[\"'`]"]
+  ]
+}
+```
+
+## Troubleshooting
+
+### Port Already in Use
+
+If port 5173 is already in use:
+
+```bash
+# Kill the process using port 5173
+lsof -ti:5173 | xargs kill -9
+
+# Or use a different port
+vite --port 3001
+```
+
+### Module Not Found Errors
+
+```bash
+# Clear node_modules and reinstall
+rm -rf node_modules package-lock.json
+npm install
+```
+
+### TypeScript Errors
+
+```bash
+# Restart TypeScript server in VS Code
+Ctrl+Shift+P -> "TypeScript: Restart TS Server"
+
+# Or run type checking manually
+npx tsc --noEmit
+```
+
+### Build Errors
+
+```bash
+# Clear Vite cache
+rm -rf node_modules/.vite
+
+# Try building again
+npm run build
+```
+
+### Environment Variables Not Working
+
+<Warning>
+  Remember: Vite requires environment variables to be prefixed with `VITE_`
+</Warning>
+
+```bash
+# ✅ Correct
+VITE_API_URL=http://localhost:3000/api
+
+# ❌ Wrong (won't be accessible)
+API_URL=http://localhost:3000/api
+```
+
+After changing `.env`, restart the dev server:
+
+```bash
+# Stop server (Ctrl+C)
+# Start again
+npm run dev
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Project Structure" icon="folder-tree" href="/frontend/overview">
+    Understand the architecture
+  </Card>
+  <Card title="Layout Components" icon="grid" href="/frontend/components/layout">
+    Learn about layout system
+  </Card>
+  <Card title="Authentication" icon="shield" href="/frontend/auth-context">
+    Implement authentication
+  </Card>
+  <Card title="Routing" icon="route" href="/frontend/routing">
+    Configure application routes
+  </Card>
+</CardGroup>
+
+## Additional Resources
+
+<CardGroup cols={3}>
+  <Card title="Vite Docs" icon="bolt" href="https://vitejs.dev">
+    Official Vite documentation
+  </Card>
+  <Card title="React Docs" icon="react" href="https://react.dev">
+    Official React documentation
+  </Card>
+  <Card title="TypeScript" icon="code" href="https://www.typescriptlang.org">
+    TypeScript handbook
+  </Card>
+</CardGroup>

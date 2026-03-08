@@ -1,0 +1,740 @@
+---
+title: Deployment
+description: Deploy Tambo360 to production environments
+icon: rocket
+---
+
+## Overview
+
+This guide covers deploying Tambo360 to production, including platform-specific instructions, database setup, environment configuration, and best practices for a secure and scalable deployment.
+
+<Warning>
+  Always test your deployment in a staging environment before deploying to production.
+</Warning>
+
+## Pre-Deployment Checklist
+
+Before deploying to production, ensure you have:
+
+<Steps>
+  <Step title="Environment Configuration">
+    - [ ] Production environment variables configured
+    - [ ] Strong JWT_SECRET generated (min 32 characters)
+    - [ ] Database credentials secured
+    - [ ] Email service configured (SendGrid/Gmail)
+    - [ ] CORS origins properly restricted
+  </Step>
+
+  <Step title="Database Setup">
+    - [ ] Production PostgreSQL database provisioned
+    - [ ] Database backups configured
+    - [ ] Connection pooling enabled
+    - [ ] SSL/TLS connections enabled
+    - [ ] Migrations tested in staging
+  </Step>
+
+  <Step title="Security">
+    - [ ] All secrets stored securely (not in code)
+    - [ ] HTTPS enabled for frontend and backend
+    - [ ] Security headers configured
+    - [ ] Rate limiting implemented
+    - [ ] Input validation enabled
+  </Step>
+
+  <Step title="Testing">
+    - [ ] All tests passing
+    - [ ] Load testing completed
+    - [ ] Security audit performed
+    - [ ] Backup/restore tested
+  </Step>
+</Steps>
+
+## Deployment Architecture
+
+```mermaid
+graph TB
+    A[Users] -->|HTTPS| B[CDN / Load Balancer]
+    B --> C[Frontend - Static Files]
+    B --> D[Backend API]
+    D --> E[PostgreSQL Database]
+    D --> F[Redis Cache]
+    D --> G[Email Service]
+    H[CI/CD Pipeline] --> C
+    H --> D
+```
+
+## Platform Options
+
+<CardGroup cols={3}>
+  <Card title="Docker" icon="docker">
+    Self-hosted with full control
+  </Card>
+  <Card title="Railway" icon="train">
+    Easy deployment with PostgreSQL
+  </Card>
+  <Card title="Render" icon="cloud">
+    Automatic deploys from GitHub
+  </Card>
+  <Card title="AWS" icon="aws">
+    Scalable cloud infrastructure
+  </Card>
+  <Card title="DigitalOcean" icon="digital-ocean">
+    Droplets with App Platform
+  </Card>
+  <Card title="Vercel + Railway" icon="triangle">
+    Frontend on Vercel, Backend on Railway
+  </Card>
+</CardGroup>
+
+## Docker Production Deployment
+
+### Build Production Images
+
+<Steps>
+  <Step title="Prepare environment">
+    Create production environment file:
+    
+    ```bash .env.production
+    NODE_ENV=production
+    PORT=3000
+    DATABASE_URL=postgresql://user:password@db-host:5432/tambo?sslmode=require
+    JWT_SECRET=your-production-secret-min-32-chars
+    FRONTEND_URL=https://app.tambo360.com
+    BACKEND_URL=https://api.tambo360.com
+    EMAIL_USER=noreply@tambo360.com
+    SENDGRID_API_KEY=SG.xxxxxxxxxxxxx
+    ```
+  </Step>
+
+  <Step title="Build backend image">
+    ```bash
+    cd apps/backend
+    docker build --target production -t tambo360-backend:latest .
+    ```
+  </Step>
+
+  <Step title="Build frontend image">
+    ```bash
+    cd apps/frontend
+    docker build --target production -t tambo360-frontend:latest .
+    ```
+  </Step>
+
+  <Step title="Run production stack">
+    ```bash
+    # Using docker-compose
+    docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+    ```
+  </Step>
+
+  <Step title="Run database migrations">
+    ```bash
+    docker compose exec backend npx prisma migrate deploy
+    ```
+  </Step>
+</Steps>
+
+### Production Docker Compose
+
+Create `docker-compose.prod.yml`:
+
+```yaml docker-compose.prod.yml
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./apps/backend
+      target: production
+    restart: always
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=${DATABASE_URL}
+      - JWT_SECRET=${JWT_SECRET}
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/api/health', (res) => { process.exit(res.statusCode === 200 ? 0 : 1) })"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  frontend:
+    build:
+      context: ./apps/frontend
+      target: production
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./ssl:/etc/nginx/ssl:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+```
+
+## Railway Deployment
+
+Railway provides easy deployment with built-in PostgreSQL.
+
+<Steps>
+  <Step title="Install Railway CLI">
+    ```bash
+    npm install -g @railway/cli
+    railway login
+    ```
+  </Step>
+
+  <Step title="Create new project">
+    ```bash
+    railway init
+    ```
+  </Step>
+
+  <Step title="Add PostgreSQL database">
+    ```bash
+    railway add postgresql
+    ```
+    
+    Railway automatically sets `DATABASE_URL`.
+  </Step>
+
+  <Step title="Configure backend service">
+    Create `railway.json` in `apps/backend`:
+    
+    ```json railway.json
+    {
+      "build": {
+        "builder": "dockerfile",
+        "dockerfilePath": "Dockerfile"
+      },
+      "deploy": {
+        "startCommand": "node dist/server.js",
+        "restartPolicyType": "on_failure"
+      }
+    }
+    ```
+  </Step>
+
+  <Step title="Set environment variables">
+    ```bash
+    railway variables set JWT_SECRET=your-secret-key
+    railway variables set FRONTEND_URL=https://your-app.railway.app
+    railway variables set NODE_ENV=production
+    ```
+  </Step>
+
+  <Step title="Deploy">
+    ```bash
+    railway up
+    ```
+  </Step>
+
+  <Step title="Run migrations">
+    ```bash
+    railway run npx prisma migrate deploy
+    ```
+  </Step>
+</Steps>
+
+<Note>
+  Railway provides automatic HTTPS and custom domains.
+</Note>
+
+## Render Deployment
+
+### Backend on Render
+
+<Steps>
+  <Step title="Connect GitHub repository">
+    1. Go to [Render Dashboard](https://dashboard.render.com/)
+    2. Click "New +" → "Web Service"
+    3. Connect your GitHub repository
+  </Step>
+
+  <Step title="Configure service">
+    - **Name:** `tambo360-backend`
+    - **Environment:** `Docker`
+    - **Dockerfile Path:** `apps/backend/Dockerfile`
+    - **Docker Context Directory:** `apps/backend`
+  </Step>
+
+  <Step title="Add environment variables">
+    ```bash
+    NODE_ENV=production
+    DATABASE_URL=<from-render-postgresql>
+    JWT_SECRET=<your-secret>
+    FRONTEND_URL=https://tambo360.onrender.com
+    ```
+  </Step>
+
+  <Step title="Add PostgreSQL database">
+    1. Click "New +" → "PostgreSQL"
+    2. Copy the Internal Database URL
+    3. Add to backend environment variables
+  </Step>
+
+  <Step title="Deploy">
+    Render automatically deploys on git push.
+  </Step>
+</Steps>
+
+### Frontend on Render
+
+<Steps>
+  <Step title="Create static site">
+    1. Click "New +" → "Static Site"
+    2. Connect repository
+  </Step>
+
+  <Step title="Configure build">
+    - **Build Command:** `cd apps/frontend && npm install && npm run build`
+    - **Publish Directory:** `apps/frontend/dist`
+  </Step>
+
+  <Step title="Add environment variables">
+    ```bash
+    VITE_API_URL=https://tambo360-backend.onrender.com/api
+    ```
+  </Step>
+</Steps>
+
+## Vercel + Railway
+
+Deploy frontend on Vercel and backend on Railway for optimal performance.
+
+### Frontend on Vercel
+
+<Steps>
+  <Step title="Install Vercel CLI">
+    ```bash
+    npm install -g vercel
+    vercel login
+    ```
+  </Step>
+
+  <Step title="Configure project">
+    Create `vercel.json` in `apps/frontend`:
+    
+    ```json vercel.json
+    {
+      "buildCommand": "npm run build",
+      "outputDirectory": "dist",
+      "framework": "vite",
+      "rewrites": [
+        { "source": "/(.*)", "destination": "/" }
+      ]
+    }
+    ```
+  </Step>
+
+  <Step title="Set environment variables">
+    ```bash
+    vercel env add VITE_API_URL production
+    # Enter: https://your-backend.railway.app/api
+    ```
+  </Step>
+
+  <Step title="Deploy">
+    ```bash
+    cd apps/frontend
+    vercel --prod
+    ```
+  </Step>
+</Steps>
+
+### Backend on Railway
+
+Follow the Railway deployment steps above for the backend.
+
+## AWS Deployment
+
+Deploy using AWS ECS (Elastic Container Service) and RDS (PostgreSQL).
+
+### Prerequisites
+
+- AWS Account
+- AWS CLI installed
+- Docker images pushed to ECR
+
+### Architecture
+
+- **Frontend:** S3 + CloudFront
+- **Backend:** ECS Fargate
+- **Database:** RDS PostgreSQL
+- **Secrets:** AWS Secrets Manager
+
+<Steps>
+  <Step title="Create RDS PostgreSQL instance">
+    ```bash
+    aws rds create-db-instance \
+      --db-instance-identifier tambo360-db \
+      --db-instance-class db.t3.micro \
+      --engine postgres \
+      --engine-version 15.3 \
+      --master-username postgres \
+      --master-user-password <secure-password> \
+      --allocated-storage 20
+    ```
+  </Step>
+
+  <Step title="Push Docker images to ECR">
+    ```bash
+    # Create ECR repository
+    aws ecr create-repository --repository-name tambo360-backend
+    
+    # Build and push
+    docker build -t tambo360-backend ./apps/backend
+    docker tag tambo360-backend:latest <account-id>.dkr.ecr.<region>.amazonaws.com/tambo360-backend:latest
+    docker push <account-id>.dkr.ecr.<region>.amazonaws.com/tambo360-backend:latest
+    ```
+  </Step>
+
+  <Step title="Create ECS cluster and service">
+    Use AWS Console or Terraform to create:
+    - ECS Cluster
+    - Task Definition (with environment variables)
+    - ECS Service with Load Balancer
+  </Step>
+
+  <Step title="Deploy frontend to S3">
+    ```bash
+    cd apps/frontend
+    npm run build
+    aws s3 sync dist/ s3://tambo360-frontend
+    
+    # Configure CloudFront distribution
+    aws cloudfront create-distribution --origin-domain-name tambo360-frontend.s3.amazonaws.com
+    ```
+  </Step>
+</Steps>
+
+## SSL/TLS Configuration
+
+### Using Let's Encrypt with Nginx
+
+<Steps>
+  <Step title="Install Certbot">
+    ```bash
+    sudo apt install certbot python3-certbot-nginx
+    ```
+  </Step>
+
+  <Step title="Obtain SSL certificate">
+    ```bash
+    sudo certbot --nginx -d api.tambo360.com -d app.tambo360.com
+    ```
+  </Step>
+
+  <Step title="Auto-renewal">
+    ```bash
+    # Test renewal
+    sudo certbot renew --dry-run
+    
+    # Certbot creates a cron job automatically
+    ```
+  </Step>
+</Steps>
+
+## Database Migrations in Production
+
+<Warning>
+  Always backup your database before running migrations in production.
+</Warning>
+
+```bash
+# 1. Backup database
+pg_dump -U postgres -h db-host -d tambo > backup_$(date +%Y%m%d).sql
+
+# 2. Test migration in staging
+pnpm prisma migrate deploy --preview-feature
+
+# 3. Apply to production
+pnpm prisma migrate deploy
+
+# 4. Verify
+pnpm prisma migrate status
+```
+
+## Monitoring and Logging
+
+### Health Check Endpoint
+
+The backend includes a health check at `/api/health`:
+
+```typescript
+app.get('/api/health', (req, res) => {
+  res.status(200).json({ status: 'healthy', timestamp: new Date() });
+});
+```
+
+### Setup Monitoring
+
+<Tabs>
+  <Tab title="PM2">
+    ```bash
+    # Install PM2
+    npm install -g pm2
+    
+    # Start backend with PM2
+    pm2 start dist/server.js --name tambo360-backend
+    
+    # Monitor
+    pm2 monit
+    
+    # View logs
+    pm2 logs
+    ```
+  </Tab>
+  
+  <Tab title="Docker Logs">
+    ```bash
+    # View logs
+    docker compose logs -f backend
+    
+    # Export logs
+    docker compose logs backend > backend.log
+    ```
+  </Tab>
+  
+  <Tab title="Cloud Monitoring">
+    - **AWS:** CloudWatch Logs
+    - **Railway:** Built-in logs dashboard
+    - **Render:** Logs in service dashboard
+  </Tab>
+</Tabs>
+
+## Performance Optimization
+
+<CardGroup cols={2}>
+  <Card title="Enable Gzip" icon="compress">
+    Nginx configuration:
+    ```nginx
+    gzip on;
+    gzip_types text/plain text/css application/json;
+    ```
+  </Card>
+  
+  <Card title="Database Connection Pooling" icon="database">
+    Configure in DATABASE_URL:
+    ```
+    ?connection_limit=10&pool_timeout=10
+    ```
+  </Card>
+  
+  <Card title="CDN for Static Assets" icon="network-wired">
+    Use CloudFront, Cloudflare, or Vercel Edge Network
+  </Card>
+  
+  <Card title="Redis Caching" icon="memory">
+    Cache frequently accessed data:
+    ```bash
+    docker run -d --name redis -p 6379:6379 redis:7
+    ```
+  </Card>
+</CardGroup>
+
+## Backup Strategy
+
+### Automated Database Backups
+
+```bash backup.sh
+#!/bin/bash
+
+# Database backup script
+BACKUP_DIR="/backups/tambo360"
+DATE=$(date +%Y%m%d_%H%M%S)
+BACKUP_FILE="$BACKUP_DIR/tambo_$DATE.sql"
+
+# Create backup directory
+mkdir -p $BACKUP_DIR
+
+# Backup database
+pg_dump $DATABASE_URL > $BACKUP_FILE
+
+# Compress
+gzip $BACKUP_FILE
+
+# Upload to S3 (optional)
+aws s3 cp $BACKUP_FILE.gz s3://tambo360-backups/
+
+# Delete backups older than 30 days
+find $BACKUP_DIR -name "*.sql.gz" -mtime +30 -delete
+
+echo "Backup completed: $BACKUP_FILE.gz"
+```
+
+Schedule with cron:
+
+```bash
+# Run daily at 2 AM
+0 2 * * * /usr/local/bin/backup.sh
+```
+
+## Rollback Strategy
+
+<Steps>
+  <Step title="Keep previous Docker images">
+    ```bash
+    docker tag tambo360-backend:latest tambo360-backend:previous
+    ```
+  </Step>
+
+  <Step title="Rollback deployment">
+    ```bash
+    docker compose down
+    docker tag tambo360-backend:previous tambo360-backend:latest
+    docker compose up -d
+    ```
+  </Step>
+
+  <Step title="Rollback database migrations">
+    ```bash
+    # Restore from backup
+    psql $DATABASE_URL < backup_20260308.sql
+    ```
+  </Step>
+</Steps>
+
+## Security Hardening
+
+<AccordionGroup>
+  <Accordion title="Secure Environment Variables">
+    - Use AWS Secrets Manager, HashiCorp Vault, or Railway secrets
+    - Rotate secrets regularly
+    - Never log sensitive values
+  </Accordion>
+
+  <Accordion title="Enable HTTPS Only">
+    ```nginx
+    server {
+      listen 80;
+      return 301 https://$host$request_uri;
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="Rate Limiting">
+    Use express-rate-limit:
+    ```typescript
+    import rateLimit from 'express-rate-limit';
+    
+    const limiter = rateLimit({
+      windowMs: 15 * 60 * 1000,
+      max: 100
+    });
+    
+    app.use('/api', limiter);
+    ```
+  </Accordion>
+
+  <Accordion title="Security Headers">
+    Already configured in `nginx.conf`:
+    - X-Frame-Options
+    - X-Content-Type-Options
+    - Content-Security-Policy
+  </Accordion>
+</AccordionGroup>
+
+## CI/CD Pipeline
+
+### GitHub Actions Example
+
+```yaml .github/workflows/deploy.yml
+name: Deploy to Production
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - uses: actions/checkout@v3
+      
+      - name: Build Docker images
+        run: |
+          docker build -t tambo360-backend ./apps/backend
+          docker build -t tambo360-frontend ./apps/frontend
+      
+      - name: Run tests
+        run: |
+          cd apps/backend && npm test
+          cd apps/frontend && npm test
+      
+      - name: Deploy to Railway
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          npm install -g @railway/cli
+          railway up
+      
+      - name: Run migrations
+        run: railway run npx prisma migrate deploy
+```
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="502 Bad Gateway">
+    Check backend health:
+    ```bash
+    curl http://localhost:3000/api/health
+    docker compose logs backend
+    ```
+  </Accordion>
+
+  <Accordion title="Database connection timeout">
+    - Check DATABASE_URL is correct
+    - Verify database is accepting connections
+    - Check firewall rules
+    - Increase connection timeout in DATABASE_URL
+  </Accordion>
+
+  <Accordion title="CORS errors in production">
+    Update CORS_ORIGIN to match production frontend URL:
+    ```bash
+    CORS_ORIGIN=https://app.tambo360.com
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Post-Deployment
+
+<Steps>
+  <Step title="Verify deployment">
+    - [ ] Frontend loads correctly
+    - [ ] API health check responds
+    - [ ] Database connections working
+    - [ ] Authentication flows functional
+    - [ ] Email sending operational
+  </Step>
+
+  <Step title="Monitor metrics">
+    - Response times
+    - Error rates
+    - Database query performance
+    - Memory/CPU usage
+  </Step>
+
+  <Step title="Setup alerts">
+    Configure alerts for:
+    - Application downtime
+    - High error rates
+    - Database connection failures
+    - Disk space warnings
+  </Step>
+</Steps>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Monitoring Guide" icon="chart-line" href="/guides/monitoring">
+    Set up comprehensive monitoring
+  </Card>
+  <Card title="API Reference" icon="code" href="/api-reference/introduction">
+    Explore available endpoints
+  </Card>
+</CardGroup>

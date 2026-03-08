@@ -1,80 +1,402 @@
 ---
 title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+description: "Get started with Tambo360 and create your first production batch in minutes"
 ---
 
-## Get started in three steps
+Get up and running with Tambo360 by creating your account, setting up your first establishment, and tracking your first production batch.
 
-Get your documentation site running locally and make your first customization.
+<Steps>
+  <Step title="Create Your Account">
+    Register for a Tambo360 account with your email and password.
 
-### Step 1: Set up your local environment
+    ```typescript apps/backend/src/controllers/authController.ts:11-39
+    export const crearCuenta = async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const parsed = crearCuentaSchema.safeParse(req.body);
+        
+        if (!parsed.success) {
+          const errores = parsed.error.issues.map(e => e.message);
+          throw new AppError(errores.join(", "), 400);
+        }
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
+        const usuario = await UserService.crear(parsed.data);
+        
+        return res.status(201).json(
+          ApiResponse.success(usuario, "Usuario creado correctamente. Verifica tu email.", 201)
+        );
+      } catch (error) {
+        next(error);
+      }
+    };
+    ```
+
+    **Password Requirements:**
+    - Minimum 8 characters
+    - At least one uppercase letter
+    - At least one lowercase letter  
+    - At least one number
+    - At least one special character (@$!%*?&)
+    - Maximum 50 characters
+
+    <Note>
+      After registration, you'll receive a verification email. Check your inbox and verify your account before logging in.
+    </Note>
+  </Step>
+
+  <Step title="Verify Your Email">
+    Click the verification link in your email or use the verification token.
+
+    ```typescript apps/backend/src/services/userService.ts:89-138
+    async verificarEmail(idUsuario: string, token: string): Promise<void> {
+      const tokenRecord = await prisma.verificarToken.findFirst({
+        where: {
+          idUsuario,
+          tipo: 'verificacion',
+          usadoEn: null,
+          expiraEn: {
+            gt: new Date()
+          }
+        }
+      });
+
+      if (!tokenRecord) {
+        throw new AppError("Token de verificación inválido o expirado", 400);
+      }
+
+      const tokenValido = await bcrypt.compare(token, tokenRecord.tokenHash);
+      
+      if (!tokenValido) {
+        throw new AppError("Token de verificación inválido", 400);
+      }
+
+      await prisma.$transaction([
+        prisma.usuario.update({
+          where: { idUsuario },
+          data: { verificado: true }
+        }),
+        prisma.verificarToken.update({
+          where: { tokenid: tokenRecord.tokenid },
+          data: { usadoEn: new Date() }
+        })
+      ]);
+    }
+    ```
+
+    The verification token expires in **24 hours**. If it expires, you can request a new verification email.
+  </Step>
+
+  <Step title="Log In">
+    Sign in with your verified email and password.
+
+    ```bash
+    POST /api/auth/iniciar-sesion
+    Content-Type: application/json
+
+    {
+      "correo": "your-email@example.com",
+      "contrasena": "YourPassword123!"
+    }
+    ```
+
+    Upon successful login, you'll receive:
+    - A JWT token stored in an HTTP-only cookie
+    - User profile information
+    - List of your establishments
+
+    <Info>
+      The authentication token is automatically included in subsequent requests via cookies.
+    </Info>
+  </Step>
+
+  <Step title="Create Your First Establishment">
+    Set up your dairy farm establishment with location details.
+
+    ```typescript apps/backend/src/schemas/establishmentSchema.ts
+    export const crearEstablecimientoSchema = z.object({
+      nombre: z.string().min(1, "El nombre es requerido"),
+      localidad: z.string().min(1, "La localidad es requerida"),
+      provincia: z.string().min(1, "La provincia es requerida")
+    });
+    ```
+
+    **Example Request:**
+
+    ```bash
+    POST /api/establecimiento
+    Content-Type: application/json
+
+    {
+      "nombre": "Lacteos La Pampa",
+      "localidad": "General Pico",
+      "provincia": "La Pampa"
+    }
+    ```
+
+    **Response:**
+
+    ```json
+    {
+      "success": true,
+      "message": "Establecimiento creado correctamente",
+      "data": {
+        "idEstablecimiento": "550e8400-e29b-41d4-a716-446655440000",
+        "nombre": "Lacteos La Pampa",
+        "localidad": "General Pico",
+        "provincia": "La Pampa",
+        "fechaCreacion": "2024-03-08T10:30:00.000Z",
+        "idUsuario": "123e4567-e89b-12d3-a456-426614174000"
+      }
+    }
+    ```
+
+    <Note>
+      Currently, Tambo360 supports one establishment per user. This establishment will be used for all production tracking.
+    </Note>
+  </Step>
+
+  <Step title="Create Your First Production Batch">
+    Track a production batch for cheese or milk.
+
+    ```typescript apps/backend/src/services/batchService.ts:8-55
+    async crearLote(
+      idUsuario: string,
+      data: z.infer<typeof crearLoteSchema>
+    ): Promise<LoteConRelaciones> {
+      const establecimiento = await prisma.establecimiento.findFirst({
+        where: { idUsuario }
+      });
+
+      if (!establecimiento) {
+        throw new AppError("No tienes un establecimiento asociado", 404);
+      }
+
+      const fechaParsed = dayjs(data.fecha, "DD/MM/YYYY", true);
+      if (!fechaParsed.isValid()) {
+        throw new AppError("Formato de fecha inválido. Use DD/MM/YYYY", 400);
+      }
+
+      const lote = await prisma.loteProduccion.create({
+        data: {
+          fechaProduccion: fechaParsed.toDate(),
+          idProducto: data.idProducto,
+          cantidad: data.cantidad,
+          unidad: data.unidad,
+          idEstablecimiento: establecimiento.idEstablecimiento,
+          estado: false
+        },
+        include: {
+          producto: true,
+          establecimiento: true,
+          mermas: true,
+          costosDirectos: true
+        }
+      });
+
+      return lote;
+    }
+    ```
+
+    **Example Request:**
+
+    ```bash
+    POST /api/lote
+    Content-Type: application/json
+
+    {
+      "fecha": "08/03/2024",
+      "idProducto": "prod-queso-001",
+      "cantidad": 150.5,
+      "unidad": "kg"
+    }
+    ```
+
+    **Response:**
+
+    ```json
+    {
+      "success": true,
+      "message": "Lote creado correctamente",
+      "data": {
+        "idLote": "batch-123",
+        "numeroLote": 1,
+        "fechaProduccion": "2024-03-08T00:00:00.000Z",
+        "producto": {
+          "idProducto": "prod-queso-001",
+          "nombre": "Queso Semi-duro",
+          "categoria": "quesos"
+        },
+        "cantidad": "150.5",
+        "unidad": "kg",
+        "estado": false,
+        "establecimiento": {
+          "nombre": "Lacteos La Pampa"
+        },
+        "mermas": [],
+        "costosDirectos": []
+      }
+    }
+    ```
+
+    <Info>
+      - **Date format**: Use `DD/MM/YYYY` (e.g., "08/03/2024")
+      - **Units**: `kg` for cheese, `litros` for milk
+      - **Auto-numbering**: `numeroLote` increments automatically
+      - **Estado**: Defaults to `false` (batch is open for tracking)
+    </Info>
+  </Step>
+
+  <Step title="Track Waste (Optional)">
+    Record any production waste associated with your batch.
+
+    ```bash
+    POST /api/mermas
+    Content-Type: application/json
+
+    {
+      "idLote": "batch-123",
+      "tipo": "Natural",
+      "cantidad": 5.2,
+      "observacion": "Waste during cheese aging process"
+    }
+    ```
+
+    **Waste Types:**
+    - `Natural` - Expected waste from natural production processes
+    - `Tecnica` - Technical failures or equipment issues
+    - `Administrativa` - Administrative errors or miscounts
+    - `Danio` - Product damage during handling
+
+    <Warning>
+      Waste quantity cannot exceed the batch production quantity.
+    </Warning>
+  </Step>
+
+  <Step title="Track Direct Costs (Optional)">
+    Add costs associated with this production batch.
+
+    ```bash
+    POST /api/costos
+    Content-Type: application/json
+
+    {
+      "idLote": "batch-123",
+      "concepto": "leche_cruda",
+      "monto": 12500.50,
+      "observaciones": "500 liters of raw milk at $25/liter"
+    }
+    ```
+
+    **Cost Concepts:**
+    - `insumos_basicos` - Basic production supplies
+    - `leche_cruda` - Raw milk costs
+    - `cuajo_y_fermentos` - Rennet and ferments
+    - `refrigeracion` - Refrigeration and cooling
+
+    <Info>
+      Amounts support up to 13 digits with 2 decimal places (e.g., 99999999999.99).
+    </Info>
+  </Step>
+
+  <Step title="Complete the Batch">
+    Lock the batch to include it in analytics and reporting.
+
+    ```bash
+    PUT /api/lote/{idLote}/completar
+    ```
+
+    This sets `estado: true`, marking the batch as complete. Once completed:
+    - ✅ The batch is included in monthly dashboard analytics
+    - ✅ You can't add new waste or costs to this batch
+    - ✅ The batch data is locked for historical reporting
+
+    <Note>
+      You can still view the batch details, but modification is restricted to maintain data integrity.
+    </Note>
+  </Step>
+
+  <Step title="View Your Dashboard">
+    Navigate to the dashboard to see your production analytics.
+
+    The dashboard shows:
+    - **Monthly KPIs**: Cheese production, milk sales, waste percentage, total costs
+    - **Month-over-month trends**: Percentage changes vs. previous month
+    - **6-month historical charts**: Track production, waste, and costs over time
+    - **Daily production log**: Recent batches at a glance
+    - **Alerts**: AI-powered insights from TamboEngine (requires 15+ batches)
+
+    ```typescript apps/frontend/src/pages/Dashboard.tsx
+    const { data, isPending } = useCurrentMonth()
     
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+    const totalProduccion =
+      (data?.data.actual.quesos || 0) + (data?.data.actual.leches || 0)
 
-### Step 2: Deploy your changes
+    const porcentajeMermas =
+      totalProduccion > 0
+        ? ((data?.data.actual.mermas || 0) / totalProduccion) * 100
+        : 0
+    ```
+  </Step>
+</Steps>
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
-
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
-
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 3: Go live
-
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
-
-## Next steps
-
-Now that you have your docs running, explore these key features:
+## What's Next?
 
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Explore Features" icon="sparkles" href="/features/authentication">
+    Learn about authentication, multi-establishment support, and more
+  </Card>
+  <Card title="API Reference" icon="code" href="/api/overview">
+    Integrate with the Tambo360 REST API
+  </Card>
+  <Card title="Set Up Production" icon="server" href="/guides/deployment">
+    Deploy Tambo360 to production
+  </Card>
+  <Card title="View Architecture" icon="sitemap" href="/architecture">
+    Understand the system architecture and tech stack
+  </Card>
 </CardGroup>
 
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Email verification not received">
+    - Check your spam/junk folder
+    - Verify you entered the correct email address
+    - Request a new verification email via `POST /api/auth/reenviar-verificacion`
+    - Verification tokens expire after 24 hours
+  </Accordion>
+
+  <Accordion title="Invalid date format error">
+    Ensure you're using the `DD/MM/YYYY` format:
+    - ✅ Correct: `"08/03/2024"`
+    - ❌ Incorrect: `"2024-03-08"`, `"03/08/2024"`, `"8/3/24"`
+  </Accordion>
+
+  <Accordion title="Cannot create production batch">
+    **Common causes:**
+    - You haven't created an establishment yet
+    - Invalid product ID - verify the product exists
+    - Date format is incorrect (use DD/MM/YYYY)
+    - Unit doesn't match product category (use `kg` for cheese, `litros` for milk)
+  </Accordion>
+
+  <Accordion title="Waste exceeds batch quantity">
+    The sum of all waste entries cannot exceed the batch production quantity. Check:
+    - Total waste across all entries for this batch
+    - Ensure quantities are in the same units
+    - Review existing waste entries: `GET /api/mermas?idLote={batchId}`
+  </Accordion>
+
+  <Accordion title="Dashboard shows no data">
+    The dashboard requires at least one **completed** batch:
+    1. Create a production batch
+    2. Optionally add waste and costs
+    3. Mark the batch as complete: `PUT /api/lote/{id}/completar`
+    4. Refresh the dashboard to see updated metrics
+  </Accordion>
+</AccordionGroup>
+
+## Need Help?
+
+<Card title="View Full Documentation" icon="book" href="/introduction">
+  Explore the complete Tambo360 documentation
+</Card>

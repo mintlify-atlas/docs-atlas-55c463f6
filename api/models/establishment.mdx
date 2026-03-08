@@ -1,0 +1,158 @@
+---
+title: 'Establishment'
+description: 'Establishment data model representing dairy farm facilities'
+---
+
+## Overview
+
+The Establishment model represents individual dairy farm facilities in the Tambo360 platform. Each establishment is owned by a user and can manage multiple production batches.
+
+## TypeScript Definition
+
+```typescript
+interface Establishment {
+  idEstablecimiento: string;
+  nombre: string;
+  localidad: string;
+  provincia: string;
+  fechaCreacion: Date;
+  idUsuario: string;
+  usuario?: User;
+  loteProducciones?: ProductionBatch[];
+}
+```
+
+## Fields
+
+<ResponseField name="idEstablecimiento" type="string" required>
+  Unique identifier for the establishment. Auto-generated UUID.
+  
+  **Database**: Primary key, UUID format
+</ResponseField>
+
+<ResponseField name="nombre" type="string" required>
+  Name of the dairy farm establishment.
+  
+  **Example**: "La Esperanza", "El Progreso", "San José"
+</ResponseField>
+
+<ResponseField name="localidad" type="string" required>
+  City or locality where the establishment is located.
+  
+  **Example**: "Rafaela", "Villa María", "Tandil"
+  
+  **Usage**: Used for geographical organization and reporting
+</ResponseField>
+
+<ResponseField name="provincia" type="string" required>
+  Province or state where the establishment is located.
+  
+  **Example**: "Santa Fe", "Córdoba", "Buenos Aires"
+  
+  **Usage**: Regional analysis and reporting
+</ResponseField>
+
+<ResponseField name="fechaCreacion" type="datetime" required>
+  Timestamp when the establishment was registered in the system.
+  
+  **Default**: Current timestamp
+  
+  **Format**: ISO 8601 datetime string
+</ResponseField>
+
+<ResponseField name="idUsuario" type="string" required>
+  Foreign key reference to the owner user.
+  
+  **Database**: Foreign key to Usuario(idUsuario)
+  
+  **Relation**: Many-to-One with User
+</ResponseField>
+
+## Relationships
+
+<Expandable title="usuario" defaultOpen>
+  <ResponseField name="usuario" type="User">
+    The owner/operator of this establishment.
+    
+    **Relation**: Many-to-One
+    
+    **Foreign Key**: `idUsuario`
+    
+    **References**: Usuario(idUsuario)
+    
+    See [User Model](/api/models/user) for details.
+  </ResponseField>
+</Expandable>
+
+<Expandable title="loteProducciones">
+  <ResponseField name="loteProducciones" type="ProductionBatch[]">
+    Array of production batches created at this establishment.
+    
+    **Relation**: One-to-Many
+    
+    **Foreign Key**: `idEstablecimiento` in LoteProduccion model
+    
+    **Usage**: Tracks all production activity at the facility
+    
+    See [Batch Model](/api/models/batch) for details.
+  </ResponseField>
+</Expandable>
+
+## Example Response
+
+```json
+{
+  "idEstablecimiento": "e1f2g3h4-5678-90ab-cdef-1234567890ab",
+  "nombre": "La Esperanza",
+  "localidad": "Rafaela",
+  "provincia": "Santa Fe",
+  "fechaCreacion": "2024-01-15T14:20:00.000Z",
+  "idUsuario": "a7b8c9d0-1234-5678-90ab-cdef12345678",
+  "usuario": {
+    "idUsuario": "a7b8c9d0-1234-5678-90ab-cdef12345678",
+    "correo": "producer@dairyfarm.com",
+    "nombre": "Juan Pérez",
+    "verificado": true
+  },
+  "loteProducciones": [
+    {
+      "idLote": "b1c2d3e4-5678-90ab-cdef-1234567890ab",
+      "numeroLote": 1001,
+      "fechaProduccion": "2024-03-01T08:00:00.000Z",
+      "cantidad": "250.50",
+      "unidad": "kg",
+      "estado": true
+    }
+  ]
+}
+```
+
+## Example: Minimal Response
+
+```json
+{
+  "idEstablecimiento": "e1f2g3h4-5678-90ab-cdef-1234567890ab",
+  "nombre": "La Esperanza",
+  "localidad": "Rafaela",
+  "provincia": "Santa Fe",
+  "fechaCreacion": "2024-01-15T14:20:00.000Z",
+  "idUsuario": "a7b8c9d0-1234-5678-90ab-cdef12345678"
+}
+```
+
+## Usage Notes
+
+### Multi-Establishment Management
+- Users can own and manage multiple establishments
+- Each establishment operates independently with its own production batches
+- Useful for producers managing multiple farm locations
+
+### Geographical Organization
+- `localidad` and `provincia` enable regional reporting
+- Can be used for aggregating statistics by region
+- Supports multi-location farm management
+
+### Production Tracking
+- All production batches are linked to an establishment
+- Enables facility-specific performance metrics
+- Supports traceability requirements

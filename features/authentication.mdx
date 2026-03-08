@@ -1,0 +1,316 @@
+---
+title: Authentication & Security
+description: Secure user authentication with JWT tokens, email verification, and password recovery
+icon: shield-check
+---
+
+Tambo360 implements a comprehensive authentication system built on JWT (JSON Web Tokens) to secure access to your dairy farm production data.
+
+## Overview
+
+The authentication system provides:
+
+- User registration with email verification
+- Secure login with JWT token management
+- Password recovery and reset functionality
+- HTTP-only cookie-based session management
+- Production-ready security configurations
+
+## User Registration
+
+<Steps>
+  <Step title="Create Account">
+    Users register with their name, email, and password. The system validates all inputs against security requirements.
+
+    ```typescript
+    // Password requirements
+    - Minimum 8 characters
+    - At least one uppercase letter
+    - At least one lowercase letter
+    - At least one number
+    - At least one special character (@$!%*?&)
+    - Maximum 50 characters
+    ```
+  </Step>
+
+  <Step title="Email Verification">
+    After registration, a verification email is sent to the user. The account remains unverified until the email link is clicked.
+
+    ```typescript
+    // Verification token flow (authController.ts:82-124)
+    POST /api/auth/verify-email
+    {
+      "token": "verification-token-from-email"
+    }
+    ```
+
+    Users can request a new verification email if needed:
+
+    ```typescript
+    POST /api/auth/resend-verification
+    {
+      "correo": "user@example.com"
+    }
+    ```
+  </Step>
+
+  <Step title="Account Activation">
+    Once verified, users can log in and access the platform. The JWT token includes verification status.
+  </Step>
+</Steps>
+
+## Login Process
+
+### Standard Login
+
+Users authenticate with email and password:
+
+```typescript
+// Login endpoint (authController.ts:41-79)
+POST /api/auth/login
+{
+  "correo": "user@example.com",
+  "contraseña": "SecurePass123!"
+}
+
+// Response includes JWT token
+{
+  "success": true,
+  "data": {
+    "user": {
+      "nombre": "Juan Pérez",
+      "correo": "user@example.com",
+      "idUsuario": "uuid",
+      "verificado": true,
+      "establecimientos": [...]
+    },
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+  }
+}
+```
+
+### JWT Token Structure
+
+The JWT token contains:
+
+```typescript
+{
+  user: {
+    nombre: string,
+    correo: string,
+    idUsuario: string,
+    verificado: boolean,
+    fechaCreacion: Date,
+    establecimientos: Establecimiento[]
+  }
+}
+```
+
+<Note>
+  Tokens expire after 24 hours (1d). Users must re-authenticate after expiration.
+</Note>
+
+### Cookie Management
+
+Tokens are stored in HTTP-only cookies for enhanced security:
+
+```typescript
+// Cookie configuration (authController.ts:67-72)
+res.cookie("token", token, {
+  httpOnly: true,              // Prevents XSS attacks
+  secure: isProduction,        // HTTPS only in production
+  sameSite: isProduction ? "none" : "lax",
+  maxAge: 24 * 60 * 60 * 1000  // 24 hours
+});
+```
+
+<Tabs>
+  <Tab title="Development">
+    - `secure`: false (allows HTTP)
+    - `sameSite`: lax
+  </Tab>
+  <Tab title="Production">
+    - `secure`: true (requires HTTPS)
+    - `sameSite`: none (for cross-origin requests)
+  </Tab>
+</Tabs>
+
+## Password Recovery
+
+<Steps>
+  <Step title="Request Reset">
+    Users can request a password reset by providing their email:
+
+    ```typescript
+    // Forgot password endpoint (authController.ts:147-163)
+    POST /api/auth/forgot-password
+    {
+      "correo": "user@example.com"
+    }
+    ```
+
+    An email with a reset link and token is sent to the user.
+  </Step>
+
+  <Step title="Verify Reset Token">
+    The reset token is validated before allowing password change:
+
+    ```typescript
+    POST /api/auth/verify-reset-token
+    {
+      "token": "reset-token-from-email"
+    }
+    ```
+  </Step>
+
+  <Step title="Reset Password">
+    Users set a new password that meets security requirements:
+
+    ```typescript
+    // Reset password endpoint (authController.ts:189-216)
+    POST /api/auth/reset-password
+    {
+      "token": "reset-token-from-email",
+      "nuevaContraseña": "NewSecurePass123!"
+    }
+    ```
+  </Step>
+</Steps>
+
+<Warning>
+  Reset tokens expire after a set period and can only be used once.
+</Warning>
+
+## Session Management
+
+### Get Current User
+
+Retrieve authenticated user information:
+
+```typescript
+// Get me endpoint (authController.ts:219-238)
+GET /api/auth/me
+
+// Returns current user data
+{
+  "success": true,
+  "data": {
+    "idUsuario": "uuid",
+    "nombre": "Juan Pérez",
+    "correo": "user@example.com",
+    "verificado": true,
+    "establecimientos": [...]
+  }
+}
+```
+
+### Logout
+
+Securely terminate user session:
+
+```typescript
+// Logout endpoint (authController.ts:241-261)
+POST /api/auth/logout
+
+// Clears authentication cookie
+{
+  "statusCode": 200,
+  "message": "Sesión cerrada correctamente",
+  "success": true
+}
+```
+
+## Frontend Integration
+
+The frontend implements the authentication flow in the Login component:
+
+<Accordion title="Login Component Flow">
+  ```typescript
+  // Login.tsx workflow
+  
+  1. User enters credentials (email + password)
+  2. Form validation with Zod schema
+  3. Submit to /api/auth/login
+  4. Store JWT token in context
+  5. Set HTTP-only cookie
+  6. Navigate to /dashboard
+  
+  // Error handling
+  - Form validation errors shown inline
+  - API errors displayed in toast notifications
+  - Password visibility toggle for UX
+  ```
+</Accordion>
+
+<Accordion title="Registration Flow">
+  ```typescript
+  // Register.tsx workflow
+  
+  Step 1: Registration Form
+  - Collect: nombre, correo, contraseña
+  - Validate against schema
+  - Submit to /api/auth/register
+  
+  Step 2: Email Verification
+  - Show "Check your email" message
+  - Display countdown timer (3 minutes)
+  - Allow resend verification email
+  - Background transitions for visual feedback
+  ```
+</Accordion>
+
+## Security Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Password Security" icon="lock">
+    - Passwords hashed with bcrypt
+    - Complex password requirements enforced
+    - Maximum length limits prevent DoS attacks
+  </Card>
+
+  <Card title="Token Security" icon="key">
+    - JWT signed with secret key
+    - HTTP-only cookies prevent XSS
+    - 24-hour expiration limits exposure
+  </Card>
+
+  <Card title="API Security" icon="shield">
+    - All endpoints validate input
+    - Error messages don't leak sensitive info
+    - Rate limiting recommended for production
+  </Card>
+
+  <Card title="HTTPS Enforcement" icon="globe">
+    - Secure cookies in production
+    - Environment-based configuration
+    - SameSite policies for CSRF protection
+  </Card>
+</CardGroup>
+
+## Common Issues
+
+<Accordion title="Email not verified">
+  If users try to log in without verifying their email, they can still authenticate, but the `verificado` flag will be `false`. Implement UI checks to prompt verification.
+</Accordion>
+
+<Accordion title="Token expired">
+  After 24 hours, the JWT expires. Users must log in again. Implement token refresh logic or session extension if needed.
+</Accordion>
+
+<Accordion title="Forgot password not working">
+  Ensure email service is configured correctly. Check email provider settings and verify the reset token hasn't expired.
+</Accordion>
+
+## API Reference
+
+| Endpoint | Method | Purpose |
+|----------|--------|----------|
+| `/api/auth/register` | POST | Create new user account |
+| `/api/auth/login` | POST | Authenticate user and issue token |
+| `/api/auth/verify-email` | POST | Verify email with token |
+| `/api/auth/resend-verification` | POST | Resend verification email |
+| `/api/auth/forgot-password` | POST | Request password reset |
+| `/api/auth/verify-reset-token` | POST | Validate reset token |
+| `/api/auth/reset-password` | POST | Set new password |
+| `/api/auth/me` | GET | Get current user info |
+| `/api/auth/logout` | POST | End user session |
